@@ -1,0 +1,143 @@
+import 'package:flutter/material.dart';
+
+import '../core/game/game_state.dart';
+import '../models/game_models.dart';
+import '../widgets/game_widgets.dart';
+import '../widgets/shared/background_layer.dart';
+
+class GameScreen extends StatelessWidget {
+  const GameScreen({
+    super.key,
+    required this.calculator,
+    required this.difficulty,
+    required this.gameState,
+    required this.activePerkText,
+    required this.onReturnToMenu,
+    required this.onClearTap,
+    required this.onEraseTap,
+    required this.onSubmitTap,
+    required this.onRetryTap,
+    required this.onNextStageTap,
+    required this.onNumberTap,
+    required this.onOperatorTap,
+    required this.onPerkTap,
+    required this.onDismissPerkOverlay,
+  });
+
+  final CalculatorOption calculator;
+  final DifficultyOption difficulty;
+  final GameState gameState;
+  final String? activePerkText;
+  final VoidCallback onReturnToMenu;
+  final VoidCallback onClearTap;
+  final VoidCallback onEraseTap;
+  final VoidCallback onSubmitTap;
+  final VoidCallback onRetryTap;
+  final VoidCallback onNextStageTap;
+  final ValueChanged<int> onNumberTap;
+  final ValueChanged<String> onOperatorTap;
+  final ValueChanged<String> onPerkTap;
+  final VoidCallback onDismissPerkOverlay;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final height = constraints.maxHeight;
+
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            const BackgroundLayer(),
+            Padding(
+              padding: EdgeInsets.fromLTRB(width * 0.01, 0, width * 0.012, 0),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  GameSidebar(
+                    width: width * 0.255,
+                    height: height,
+                    difficulty: difficulty,
+                    stage: gameState.currentStage,
+                    target: gameState.target,
+                    remainingLives: gameState.remainingLives,
+                    maxLives: gameState.maxLives,
+                    remainingTimeSeconds: gameState.remainingTimeSeconds,
+                    timeLimitSeconds: gameState.timeLimitSeconds,
+                    bonusObjectives: gameState.bonusObjectives,
+                    activeBonusObjectives: gameState.activeBonusObjectives,
+                    onMenuTap: onReturnToMenu,
+                    money: gameState.money,
+                  ),
+                  SizedBox(width: width * 0.015),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        top: height * 0.045,
+                        bottom: height * 0.035,
+                      ),
+                      child: gameState.isWin
+                          ? RoundCompletePanel(
+                              stage: gameState.lastClearedStage,
+                              reward: gameState.lastRoundReward,
+                              money: gameState.money,
+                              remainingTimeSeconds: gameState.lastRemainingTime,
+                              submittedEquation:
+                                  gameState.lastSubmittedEquation,
+                              bonusObjectives: gameState.activeBonusObjectives,
+                              completedBonusObjectiveCount:
+                                  gameState.completedBonusObjectiveCount,
+                              bossRequirementMessage:
+                                  gameState.bossRequirementMessage,
+                              onContinueTap: onNextStageTap,
+                            )
+                          : GameplayCenterPanel(
+                              calculator: calculator,
+                              expression: gameState.displayInput,
+                              availableNumbers: gameState.availableNumbers,
+                              availableOperators: gameState.availableOperators,
+                              errorMessage: gameState.errorMessage,
+                              isRoundSuccess: gameState.isWin,
+                              isRoundActive: gameState.isRoundActive,
+                              isGameOver: gameState.isGameOver,
+                              onRefreshTap: onClearTap,
+                              onEraseTap: onEraseTap,
+                              onSubmitTap: onSubmitTap,
+                              onRetryTap: onRetryTap,
+                              onNextStageTap: onNextStageTap,
+                              onNumberTap: onNumberTap,
+                              onOperatorTap: onOperatorTap,
+                            ),
+                    ),
+                  ),
+                  SizedBox(width: width * 0.015),
+                  Padding(
+                    padding: EdgeInsets.only(
+                      top: height * 0.006,
+                      bottom: height * 0.035,
+                    ),
+                    child: PerksPanel(
+                      width: width * 0.235,
+                      height: height * 0.8,
+                      slotColor: calculator.slotKeyColor,
+                      activePerks: gameState.activePerks,
+                      unlockedExtraOperators: gameState.unlockedExtraOperators,
+                      onPerkTap: onPerkTap,
+                      onOperatorTap: onOperatorTap,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (activePerkText != null)
+              PerkStatusOverlay(
+                text: activePerkText!,
+                onDismiss: onDismissPerkOverlay,
+              ),
+          ],
+        );
+      },
+    );
+  }
+}

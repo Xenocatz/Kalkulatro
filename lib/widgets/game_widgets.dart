@@ -1,0 +1,1721 @@
+import 'package:flutter/material.dart';
+
+import '../core/game/bonus_objective.dart';
+import '../core/game/perk.dart';
+import '../core/game/round_reward.dart';
+import '../models/game_models.dart';
+
+class GameSidebar extends StatelessWidget {
+  const GameSidebar({
+    super.key,
+    required this.width,
+    required this.height,
+    required this.difficulty,
+    required this.stage,
+    required this.target,
+    required this.remainingLives,
+    required this.maxLives,
+    required this.remainingTimeSeconds,
+    required this.timeLimitSeconds,
+    required this.bonusObjectives,
+    required this.activeBonusObjectives,
+    required this.onMenuTap,
+    this.money,
+  });
+
+  final double width;
+  final double height;
+  final DifficultyOption difficulty;
+  final int stage;
+  final int target;
+  final int remainingLives;
+  final int maxLives;
+  final int remainingTimeSeconds;
+  final int timeLimitSeconds;
+  final List<String> bonusObjectives;
+  final List<BonusObjective> activeBonusObjectives;
+  final VoidCallback onMenuTap;
+  final int? money;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      padding: EdgeInsets.fromLTRB(
+        width * 0.03,
+        height * 0.03,
+        width * 0.03,
+        height * 0.03,
+      ),
+      decoration: const BoxDecoration(color: Color(0xFF66666A)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              GestureDetector(
+                onTap: onMenuTap,
+                child: Container(
+                  width: width * 0.13,
+                  height: width * 0.13,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFC7D9E5),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Icon(
+                    Icons.menu_rounded,
+                    color: const Color(0xFF2B3745),
+                    size: width * 0.09,
+                  ),
+                ),
+              ),
+              SizedBox(width: width * 0.02),
+              Expanded(
+                child: RoundBanner(
+                  width: width * 0.73,
+                  backgroundColor: difficulty.bottomColor,
+                  stage: stage,
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: height * 0.03),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(maxLives, (index) {
+              final isActive = index < remainingLives;
+              return Padding(
+                padding: EdgeInsets.symmetric(horizontal: width * 0.03),
+                child: Icon(
+                  isActive ? Icons.favorite : Icons.heart_broken,
+                  color: isActive
+                      ? const Color(0xFFDD1E73)
+                      : const Color(0xFF452359),
+                  size: width * (isActive ? 0.13 : 0.12),
+                ),
+              );
+            }),
+          ),
+          SizedBox(height: height * 0.025),
+          InfoTile(
+            icon: Icons.gps_fixed_rounded,
+            value: '$target',
+            width: width,
+          ),
+          SizedBox(height: height * 0.014),
+          InfoTile(
+            icon: Icons.watch_later_rounded,
+            value: formatTime(remainingTimeSeconds, timeLimitSeconds),
+            width: width,
+          ),
+          SizedBox(height: height * 0.03),
+          Row(
+            children: [
+              Container(
+                width: width * 0.25,
+                height: height * 0.09,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF7E95C),
+                  borderRadius: BorderRadius.circular(5),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Text(
+                      '\$${money ?? 0}',
+                      style: TextStyle(
+                        color: const Color(0xFF33095D),
+                        fontSize: height * 0.043,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(width: width * 0.03),
+              Expanded(
+                child: Container(
+                  height: height * 0.09,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF74C7A7),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'BONUS\nOBJECTIVES',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: height * 0.027,
+                      fontWeight: FontWeight.w900,
+                      height: 0.95,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: height * 0.02),
+          Expanded(
+            child: ObjectiveList(
+              width: width,
+              height: height,
+              bonusObjectives: bonusObjectives,
+              activeBonusObjectives: activeBonusObjectives,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class RoundBanner extends StatelessWidget {
+  const RoundBanner({
+    super.key,
+    required this.width,
+    required this.backgroundColor,
+    required this.stage,
+  });
+
+  final double width;
+  final Color backgroundColor;
+  final int stage;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: width * 0.22,
+      decoration: BoxDecoration(
+        color: backgroundColor,
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            flex: 10,
+            child: Center(
+              child: Text(
+                'ROUND',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: width * 0.115,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ),
+          for (final digit in stage.toString().padLeft(3, '0').split(''))
+            Expanded(
+              flex: 2,
+              child: Container(
+                // margin: const EdgeInsets.only(left: 0),
+                color: const Color(0xFF410B59),
+                alignment: Alignment.center,
+                child: Text(
+                  digit,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: width * 0.13,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class InfoTile extends StatelessWidget {
+  const InfoTile({
+    super.key,
+    required this.icon,
+    required this.value,
+    required this.width,
+  });
+
+  final IconData icon;
+  final String value;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: width * 0.19,
+      decoration: BoxDecoration(
+        color: const Color(0xFF3E0B5C),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: width * 0.18,
+            height: double.infinity,
+            decoration: const BoxDecoration(
+              color: Color(0xFFBC0A66),
+              borderRadius: BorderRadius.horizontal(left: Radius.circular(6)),
+            ),
+            child: Icon(icon, color: Colors.black, size: width * 0.1),
+          ),
+          Expanded(
+            child: Center(
+              child: Text(
+                value,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: width * 0.13,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ObjectiveList extends StatelessWidget {
+  const ObjectiveList({
+    super.key,
+    required this.width,
+    required this.height,
+    required this.bonusObjectives,
+    required this.activeBonusObjectives,
+  });
+
+  final double width;
+  final double height;
+  final List<String> bonusObjectives;
+  final List<BonusObjective> activeBonusObjectives;
+
+  @override
+  Widget build(BuildContext context) {
+    if (bonusObjectives.isEmpty) {
+      return _EmptySectionCard(
+        height: height,
+        message: 'No bonus objectives active\nfor this round',
+      );
+    }
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      children: List.generate(bonusObjectives.length, (index) {
+        final objective = bonusObjectives[index];
+        final activeObjective = index < activeBonusObjectives.length
+            ? activeBonusObjectives[index]
+            : null;
+        return Padding(
+          padding: EdgeInsets.only(bottom: height * 0.008),
+          child: Row(
+            children: [
+              Expanded(
+                child: Container(
+                  height: height * 0.075,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFA4A4A4),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    objective,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: height * 0.022,
+                      fontWeight: FontWeight.w800,
+                      height: 1,
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(width: width * 0.025),
+              Container(
+                width: width * 0.18,
+                height: height * 0.075,
+                decoration: BoxDecoration(
+                  color: const Color(0xFF8D8D8D),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                alignment: Alignment.center,
+                child: Text(
+                  activeObjective == null
+                      ? ''
+                      : '+\$${activeObjective.rewardMoney}',
+                  style: TextStyle(
+                    color: const Color(0xFFF7E95F),
+                    fontSize: height * 0.025,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      }),
+    );
+  }
+}
+
+class GameplayCenterPanel extends StatelessWidget {
+  const GameplayCenterPanel({
+    super.key,
+    required this.calculator,
+    required this.expression,
+    required this.availableNumbers,
+    required this.availableOperators,
+    required this.errorMessage,
+    required this.isRoundSuccess,
+    required this.isRoundActive,
+    required this.isGameOver,
+    required this.onRefreshTap,
+    required this.onEraseTap,
+    required this.onSubmitTap,
+    required this.onRetryTap,
+    required this.onNextStageTap,
+    required this.onNumberTap,
+    required this.onOperatorTap,
+  });
+
+  final CalculatorOption calculator;
+  final String expression;
+  final List<int> availableNumbers;
+  final List<String> availableOperators;
+  final String? errorMessage;
+  final bool isRoundSuccess;
+  final bool isRoundActive;
+  final bool isGameOver;
+  final VoidCallback onRefreshTap;
+  final VoidCallback onEraseTap;
+  final VoidCallback onSubmitTap;
+  final VoidCallback onRetryTap;
+  final VoidCallback onNextStageTap;
+  final ValueChanged<int> onNumberTap;
+  final ValueChanged<String> onOperatorTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final keys = buildGameplayKeys(availableNumbers, availableOperators);
+    final actionLabel = isRoundSuccess
+        ? 'NEXT STAGE'
+        : isGameOver
+        ? 'GAME OVER'
+        : isRoundActive
+        ? 'CONFIRM'
+        : 'RETRY';
+    final actionColor = isRoundSuccess
+        ? const Color(0xFFF1D73F)
+        : isGameOver
+        ? const Color(0xFF8D8D8D)
+        : isRoundActive
+        ? const Color(0xFF74C7A6)
+        : const Color(0xFFE65353);
+    final actionTap = isRoundSuccess
+        ? onNextStageTap
+        : isGameOver
+        ? null
+        : isRoundActive
+        ? onSubmitTap
+        : onRetryTap;
+
+    return Column(
+      children: [
+        const SizedBox(height: 10),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: const Color(0xFF2F2F34),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: const Color(0xFFB5B5B5), width: 1.5),
+          ),
+          child: Container(
+            height: 54,
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            alignment: Alignment.centerLeft,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            child: Text(
+              expression.isEmpty ? 'Build your equation' : expression,
+              style: const TextStyle(
+                color: Colors.black,
+                fontSize: 22,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ),
+        if (errorMessage != null) ...[
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              errorMessage!,
+              style: const TextStyle(
+                color: Color(0xFFFFB9B9),
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            SquareActionKey(
+              color: const Color(0xFFF1D73F),
+              icon: Icons.refresh_rounded,
+              onTap: onRefreshTap,
+            ),
+            const SizedBox(width: 10),
+            SquareActionKey(
+              color: const Color(0xFFEA5550),
+              icon: Icons.backspace_outlined,
+              onTap: onEraseTap,
+            ),
+            const SizedBox(width: 18),
+            Expanded(
+              child: GestureDetector(
+                onTap: actionTap,
+                child: Container(
+                  height: 50,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: actionColor,
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: Text(
+                    actionLabel,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: 1,
+                      shadows: [
+                        Shadow(
+                          color: Color(0x33000000),
+                          blurRadius: 0,
+                          offset: Offset(2, 2),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 14),
+        Expanded(
+          child: Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: const Color(0xFF2F2F34),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: const Color(0xFFB5B5B5), width: 1.5),
+            ),
+            child: Column(
+              children: [
+                for (int r = 0; r < keys.length; r++) ...[
+                  Expanded(
+                    child: Row(
+                      children: [
+                        for (int c = 0; c < keys[r].length; c++) ...[
+                          Expanded(
+                            child: CalcKey(
+                              label: keys[r][c],
+                              color: resolveKeyColor(keys[r][c], calculator),
+                              foregroundColor: resolveKeyTextColor(keys[r][c]),
+                              onTap: () => onKeySelected(keys[r][c]),
+                            ),
+                          ),
+                          if (c < keys[r].length - 1) const SizedBox(width: 10),
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (r < keys.length - 1) const SizedBox(height: 10),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  void onKeySelected(String key) {
+    final number = int.tryParse(key);
+    if (number != null) {
+      onNumberTap(number);
+      return;
+    }
+
+    onOperatorTap(key);
+  }
+}
+
+class RoundCompletePanel extends StatelessWidget {
+  const RoundCompletePanel({
+    super.key,
+    required this.stage,
+    required this.reward,
+    required this.money,
+    required this.remainingTimeSeconds,
+    required this.submittedEquation,
+    required this.bonusObjectives,
+    required this.completedBonusObjectiveCount,
+    required this.bossRequirementMessage,
+    required this.onContinueTap,
+  });
+
+  final int stage;
+  final RoundReward? reward;
+  final int money;
+  final int remainingTimeSeconds;
+  final String? submittedEquation;
+  final List<BonusObjective> bonusObjectives;
+  final int completedBonusObjectiveCount;
+  final String? bossRequirementMessage;
+  final VoidCallback onContinueTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 380,
+                maxHeight: constraints.maxHeight - 16,
+              ),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF5D5770).withAlpha(235),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFFF1F69),
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(18),
+                        ),
+                      ),
+                      child: const Text(
+                        'ROUND COMPLETE',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.check_circle_rounded,
+                              color: Color(0xFF74C7A6),
+                              size: 54,
+                            ),
+                            const SizedBox(height: 18),
+                            Text(
+                              reward == null
+                                  ? 'Target matched successfully.\nProceed when you are ready.'
+                                  : 'Target matched successfully.\nReward collected for this round.',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                height: 1.35,
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.fromLTRB(
+                                14,
+                                12,
+                                14,
+                                12,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFC5C2D1),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: reward == null
+                                  ? const Text(
+                                      'Reward data is not available.',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: Color(0xFF350B58),
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    )
+                                  : Column(
+                                      children: [
+                                        _RewardLine(
+                                          label: 'Base reward',
+                                          value: '+\$${reward!.baseReward}',
+                                        ),
+                                        const SizedBox(height: 8),
+                                        _RewardLine(
+                                          label:
+                                              'Time bonus (${formatTime(remainingTimeSeconds, remainingTimeSeconds == 0 ? 60 : remainingTimeSeconds)})',
+                                          value: '+\$${reward!.timeBonus}',
+                                        ),
+                                        const SizedBox(height: 8),
+                                        _RewardLine(
+                                          label: 'Stage bonus',
+                                          value: '+\$${reward!.stageBonus}',
+                                        ),
+                                        const SizedBox(height: 8),
+                                        _RewardLine(
+                                          label: 'Objective bonus',
+                                          value:
+                                              '+\$${reward!.bonusObjectiveReward}',
+                                        ),
+                                        if (reward!.calculatorBonusReward >
+                                            0) ...[
+                                          const SizedBox(height: 8),
+                                          _RewardLine(
+                                            label: 'Calculator bonus',
+                                            value:
+                                                '+\$${reward!.calculatorBonusReward}',
+                                          ),
+                                        ],
+                                        const SizedBox(height: 10),
+                                        const Divider(
+                                          color: Color(0x55350B58),
+                                          height: 1,
+                                        ),
+                                        const SizedBox(height: 10),
+                                        _RewardLine(
+                                          label: 'Total reward',
+                                          value: '+\$${reward!.totalReward}',
+                                          emphasize: true,
+                                        ),
+                                        const SizedBox(height: 8),
+                                        _RewardLine(
+                                          label: 'Current money',
+                                          value: '\$$money',
+                                          emphasize: true,
+                                        ),
+                                      ],
+                                    ),
+                            ),
+                            if (bossRequirementMessage != null) ...[
+                              const SizedBox(height: 12),
+                              Text(
+                                bossRequirementMessage!,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Color(0xFFD8D0E1),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ],
+                            if (bonusObjectives.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              for (final objective in bonusObjectives) ...[
+                                _RewardLine(
+                                  label:
+                                      '${objective.title} ${objective.completed ? "Completed" : "Failed"}',
+                                  value:
+                                      '+\$${objective.completed ? objective.rewardMoney : 0}',
+                                ),
+                                const SizedBox(height: 6),
+                              ],
+                              Text(
+                                '$completedBonusObjectiveCount/${bonusObjectives.length} objectives completed',
+                                style: const TextStyle(
+                                  color: Color(0xFFD8D0E1),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ],
+                            if (submittedEquation != null &&
+                                submittedEquation!.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              Text(
+                                submittedEquation!,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Color(0xFFD8D0E1),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 28),
+                            SizedBox(
+                              width: 160,
+                              child: GestureDetector(
+                                onTap: onContinueTap,
+                                child: Container(
+                                  height: 46,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF74C7A6),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: const Text(
+                                    'Continue',
+                                    style: TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Round ${stage.toString().padLeft(3, '0')} cleared',
+                              style: const TextStyle(
+                                color: Color(0xFFD8D0E1),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _RewardLine extends StatelessWidget {
+  const _RewardLine({
+    required this.label,
+    required this.value,
+    this.emphasize = false,
+  });
+
+  final String label;
+  final String value;
+  final bool emphasize;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: const Color(0xFF350B58),
+              fontSize: emphasize ? 15 : 13,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+        ),
+        Text(
+          value,
+          style: TextStyle(
+            color: emphasize
+                ? const Color(0xFFBB0D64)
+                : const Color(0xFF350B58),
+            fontSize: emphasize ? 16 : 14,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class ShopCenterPanel extends StatelessWidget {
+  const ShopCenterPanel({
+    super.key,
+    required this.money,
+    required this.rerollCost,
+    required this.offers,
+    required this.selectedOffer,
+    required this.onOfferTap,
+    required this.onRerollTap,
+    required this.onBuyTap,
+    required this.onNextRoundTap,
+  });
+
+  final int money;
+  final int rerollCost;
+  final List<ShopItem> offers;
+  final ShopItem? selectedOffer;
+  final ValueChanged<ShopItem> onOfferTap;
+  final VoidCallback onRerollTap;
+  final ValueChanged<String> onBuyTap;
+  final VoidCallback onNextRoundTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: 380,
+                maxHeight: constraints.maxHeight - 16,
+              ),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: const Color(0xFF5D5770).withAlpha(235),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      height: 44,
+                      alignment: Alignment.center,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFFFF1F69),
+                        borderRadius: BorderRadius.vertical(
+                          top: Radius.circular(18),
+                        ),
+                      ),
+                      child: const Text(
+                        'SHOP',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Money: \$$money',
+                              style: const TextStyle(
+                                color: Color(0xFFFFED48),
+                                fontSize: 20,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            SizedBox(
+                              height: 42,
+                              child: selectedOffer == null
+                                  ? const SizedBox.shrink()
+                                  : Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 16,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFC5C2D1),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Text(
+                                        selectedOffer!.perk.description,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          color: Color(0xFF350B58),
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                            const SizedBox(height: 12),
+                            if (offers.isEmpty)
+                              const _ShopEmptyState(
+                                message: 'Shop inventory is not available yet',
+                              )
+                            else
+                              for (final offer in offers) ...[
+                                _ShopOfferRow(
+                                  item: offer,
+                                  canAfford: money >= offer.perk.price,
+                                  onTap: () => onOfferTap(offer),
+                                  onBuyTap: () => onBuyTap(offer.id),
+                                ),
+                                const SizedBox(height: 16),
+                              ],
+                            const SizedBox(height: 18),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: offers.isEmpty ? null : onRerollTap,
+                                    child: Container(
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        color: offers.isEmpty
+                                            ? const Color(0xFF8D8D8D)
+                                            : const Color(0xFF74C7A6),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Row(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        children: [
+                                          const Text(
+                                            'Reroll',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.w900,
+                                            ),
+                                          ),
+                                          SizedBox(width: 12),
+                                          Text(
+                                            '\$$rerollCost',
+                                            style: const TextStyle(
+                                              color: Color(0xFFFFED48),
+                                              fontSize: 16,
+                                              fontWeight: FontWeight.w900,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: GestureDetector(
+                                    onTap: onNextRoundTap,
+                                    child: Container(
+                                      height: 44,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFD91C74),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: const Text(
+                                        'Next Round',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w900,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _ShopOfferRow extends StatelessWidget {
+  const _ShopOfferRow({
+    required this.item,
+    required this.canAfford,
+    required this.onTap,
+    required this.onBuyTap,
+  });
+
+  final ShopItem item;
+  final bool canAfford;
+  final VoidCallback onTap;
+  final VoidCallback onBuyTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Row(
+        children: [
+          Expanded(
+            child: Container(
+              height: 46,
+              decoration: BoxDecoration(
+                color: const Color(0xFFEEDFF0),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 48,
+                    height: double.infinity,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF390957),
+                      borderRadius: BorderRadius.horizontal(
+                        left: Radius.circular(4),
+                      ),
+                    ),
+                    child: Icon(item.perk.icon, color: Colors.white, size: 24),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      child: Text(
+                        item.perk.name,
+                        style: const TextStyle(
+                          color: Colors.black,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          GestureDetector(
+            onTap: item.purchased ? null : onBuyTap,
+            child: Container(
+              width: 72,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: item.purchased
+                    ? const Color(0xFF8D8D8D)
+                    : canAfford
+                    ? const Color(0xFFF0BE49)
+                    : const Color(0xFFB57979),
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: Text(
+                item.purchased ? 'Owned' : 'Buy \$${item.perk.price}',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class ShopOwnedPerksPanel extends StatelessWidget {
+  const ShopOwnedPerksPanel({
+    super.key,
+    required this.width,
+    required this.height,
+    required this.perks,
+  });
+
+  final double width;
+  final double height;
+  final List<String> perks;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      child: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            height: height * 0.135,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: Color(0xFFBB0D64),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
+            ),
+            child: Text(
+              'PERKS',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: width * 0.105,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+            decoration: BoxDecoration(
+              color: const Color(0x66565A88),
+              border: Border.all(color: const Color(0xFF3D285B), width: 1.2),
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(8),
+              ),
+            ),
+            child: Column(
+              children: perks.isEmpty
+                  ? [
+                      _EmptySectionCard(
+                        height: height,
+                        message: 'No owned perks\nfor this run',
+                      ),
+                    ]
+                  : perks
+                        .map(
+                          (perk) => Padding(
+                            padding: const EdgeInsets.only(bottom: 9),
+                            child: Container(
+                              height: height * 0.115,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF0E8F2),
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              alignment: Alignment.center,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                ),
+                                child: Text(
+                                  perk,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: Colors.black,
+                                    fontSize: width * 0.05,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ShopEmptyState extends StatelessWidget {
+  const _ShopEmptyState({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 28),
+      decoration: BoxDecoration(
+        color: const Color(0xFFC5C2D1),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        message,
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          color: Color(0xFF350B58),
+          fontSize: 14,
+          fontWeight: FontWeight.w900,
+        ),
+      ),
+    );
+  }
+}
+
+class PerkStatusOverlay extends StatelessWidget {
+  const PerkStatusOverlay({
+    super.key,
+    required this.text,
+    required this.onDismiss,
+  });
+
+  final String text;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fill(
+      child: Material(
+        color: const Color(0x88000000),
+        child: InkWell(
+          onTap: onDismiss,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: InkWell(
+                onTap: onDismiss,
+                borderRadius: BorderRadius.circular(18),
+                child: Container(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0E8F2),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: const Color(0xFF390957),
+                      width: 2,
+                    ),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x33000000),
+                        blurRadius: 18,
+                        offset: Offset(0, 10),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.auto_awesome_rounded,
+                        color: Color(0xFFBB0D64),
+                        size: 34,
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'PERK STATUS',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Color(0xFF390957),
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        text,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Color(0xFF221726),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          height: 1.35,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      const Text(
+                        'Tap untuk menutup',
+                        style: TextStyle(
+                          color: Color(0xFF7C6F84),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SquareActionKey extends StatelessWidget {
+  const SquareActionKey({
+    super.key,
+    required this.color,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final Color color;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 60,
+        height: 50,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(5),
+        ),
+        child: Icon(icon, color: Colors.white, size: 30),
+      ),
+    );
+  }
+}
+
+class CalcKey extends StatelessWidget {
+  const CalcKey({
+    super.key,
+    required this.label,
+    required this.color,
+    required this.foregroundColor,
+    required this.onTap,
+  });
+
+  final String label;
+  final Color color;
+  final Color foregroundColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: label.isEmpty ? null : onTap,
+      child: Container(
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(5),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: foregroundColor,
+            fontWeight: FontWeight.w900,
+            fontSize: label == '()' ? 17 : 18,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SideSlot extends StatelessWidget {
+  const SideSlot({
+    super.key,
+    required this.color,
+    required this.label,
+    this.onTap,
+  });
+
+  final Color color;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: label.isEmpty ? null : onTap,
+      child: Container(
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(5),
+        ),
+        child: label.isEmpty
+            ? null
+            : Text(
+                label,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 22,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+      ),
+    );
+  }
+}
+
+class PerksPanel extends StatelessWidget {
+  const PerksPanel({
+    super.key,
+    required this.width,
+    required this.height,
+    required this.slotColor,
+    required this.activePerks,
+    required this.unlockedExtraOperators,
+    required this.onPerkTap,
+    required this.onOperatorTap,
+  });
+
+  final double width;
+  final double height;
+  final Color slotColor;
+  final List<String> activePerks;
+  final List<String> unlockedExtraOperators;
+  final ValueChanged<String> onPerkTap;
+  final ValueChanged<String> onOperatorTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      child: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            height: height * 0.135,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(
+              color: Color(0xFFBB0D64),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
+            ),
+            child: Text(
+              'PERKS',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: width * 0.105,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
+            decoration: BoxDecoration(
+              color: const Color(0x66565A88),
+              border: Border.all(color: const Color(0xFF3D285B), width: 1.2),
+              borderRadius: const BorderRadius.vertical(
+                bottom: Radius.circular(8),
+              ),
+            ),
+            child: Column(
+              children: activePerks.isEmpty
+                  ? [
+                      _EmptySectionCard(
+                        height: height,
+                        message: 'No active perks\nin this run',
+                      ),
+                    ]
+                  : activePerks
+                        .map(
+                          (perk) => Padding(
+                            padding: const EdgeInsets.only(bottom: 9),
+                            child: GestureDetector(
+                              onTap: () => onPerkTap(perk),
+                              child: Container(
+                                height: height * 0.115,
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF0E8F2),
+                                  borderRadius: BorderRadius.circular(5),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      color: Color(0x18000000),
+                                      blurRadius: 4,
+                                      offset: Offset(0, 2),
+                                    ),
+                                  ],
+                                ),
+                                child: Center(
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 12,
+                                    ),
+                                    child: Text(
+                                      perk,
+                                      textAlign: TextAlign.center,
+                                      maxLines: 2,
+                                      style: TextStyle(
+                                        color: const Color(0xFF221726),
+                                        fontSize: width * 0.05,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: const Color(0xFF2F2F34),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFFB5B5B5), width: 1.5),
+              ),
+              child: Column(
+                children: unlockedExtraOperators.isEmpty
+                    ? [
+                        Expanded(
+                          child: _EmptySectionCard(
+                            height: height,
+                            message: 'No extra operators\nunlocked yet',
+                          ),
+                        ),
+                      ]
+                    : [
+                        for (int row = 0; row < 3; row++) ...[
+                          Expanded(
+                            child: Row(
+                              children: [
+                                for (int col = 0; col < 3; col++) ...[
+                                  Expanded(
+                                    child: SideSlot(
+                                      color: slotColor,
+                                      label: _operatorAt(
+                                        unlockedExtraOperators,
+                                        row * 3 + col,
+                                      ),
+                                      onTap:
+                                          _operatorAt(
+                                            unlockedExtraOperators,
+                                            row * 3 + col,
+                                          ).isEmpty
+                                          ? null
+                                          : () => onOperatorTap(
+                                              _operatorAt(
+                                                unlockedExtraOperators,
+                                                row * 3 + col,
+                                              ),
+                                            ),
+                                    ),
+                                  ),
+                                  if (col < 2) const SizedBox(width: 10),
+                                ],
+                              ],
+                            ),
+                          ),
+                          if (row < 2) const SizedBox(height: 10),
+                        ],
+                      ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _operatorAt(List<String> operators, int index) {
+    if (index >= operators.length) {
+      return '';
+    }
+    return toDisplayOperator(operators[index]);
+  }
+}
+
+class _EmptySectionCard extends StatelessWidget {
+  const _EmptySectionCard({required this.height, required this.message});
+
+  final double height;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFA4A4A4),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      alignment: Alignment.center,
+      child: Text(
+        message,
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: height * 0.022,
+          fontWeight: FontWeight.w800,
+          height: 1.1,
+        ),
+      ),
+    );
+  }
+}
+
+String formatTime(int remainingTimeSeconds, int timeLimitSeconds) {
+  if (timeLimitSeconds <= 0) {
+    return '--:--';
+  }
+
+  final minutes = remainingTimeSeconds ~/ 60;
+  final seconds = remainingTimeSeconds % 60;
+  return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+}
+
+List<List<String>> buildGameplayKeys(
+  List<int> availableNumbers,
+  List<String> availableOperators,
+) {
+  final numbers = availableNumbers.map((number) => '$number').toList();
+  final operators = availableOperators.map(toDisplayOperator).toList();
+  return [
+    [
+      _valueAt(numbers, 0),
+      _valueAt(numbers, 1),
+      _valueAt(numbers, 2),
+      _valueAt(operators, 0),
+      _valueAt(operators, 1),
+    ],
+    [
+      _valueAt(numbers, 3),
+      _valueAt(numbers, 4),
+      _valueAt(numbers, 5),
+      _valueAt(numbers, 9),
+      _valueAt(operators, 2),
+    ],
+    [
+      _valueAt(numbers, 6),
+      _valueAt(numbers, 7),
+      _valueAt(numbers, 8),
+      _valueAt(operators, 3),
+      _valueAt(operators, 4),
+    ],
+  ];
+}
+
+String toDisplayOperator(String value) {
+  return switch (value) {
+    '*' => 'X',
+    '/' => '÷',
+    _ => value,
+  };
+}
+
+String _valueAt(List<String> values, int index) {
+  if (index >= values.length) {
+    return '';
+  }
+  return values[index];
+}
+
+Color resolveKeyColor(String label, CalculatorOption calculator) {
+  const operationLabels = {'+', '-', 'X', '÷'};
+  if (operationLabels.contains(label)) {
+    return calculator.operationKeyColor;
+  }
+  if (label == '()') {
+    return calculator.utilityKeyColor;
+  }
+  return calculator.numberKeyColor;
+}
+
+Color resolveKeyTextColor(String label) {
+  const whiteLabels = {'+', '-', 'X', '÷', '^', '√'};
+  return whiteLabels.contains(label) ? Colors.white : const Color(0xFF2E2E2E);
+}
