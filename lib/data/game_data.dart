@@ -9,19 +9,22 @@ const List<PerkOption> defaultPerks = [
     id: 'rule_breaker',
     name: 'Rule Breaker',
     icon: Icons.gavel_rounded,
-    description: 'Disable random boss Requirment',
+    description: 'Disable random Boss\'s requirement',
+    svgAssetPath: 'assets/SVG/Rule Breaker.svg',
   ),
   PerkOption(
     id: 'double_jeopardy',
-    name: 'Double Joepardy',
+    name: 'Double Jeopardy',
     icon: Icons.theater_comedy_rounded,
-    description: 'Boss reward becomes double after victory',
+    description: 'takes double damage for double \$ each round',
+    svgAssetPath: 'assets/SVG/Double Joepardy.svg',
   ),
   PerkOption(
     id: 'enlightened_sight',
     name: 'Enlightened Sight',
     icon: Icons.visibility_rounded,
-    description: 'Reveal hidden answer pattern for this round',
+    description: 'Get output hint for your formula',
+    svgAssetPath: 'assets/SVG/Enlightened Sight.svg',
   ),
 ];
 
@@ -32,6 +35,7 @@ final List<PerkOption> collectionPerks = perkCatalog
         name: perk.name,
         icon: perk.icon,
         description: perk.description,
+        svgAssetPath: perk.svgAssetPath,
       ),
     )
     .toList(growable: false);

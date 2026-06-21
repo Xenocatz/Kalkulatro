@@ -663,19 +663,6 @@ class GameController extends ChangeNotifier {
     );
 
     switch (item.perk.type) {
-      case PerkType.extraLife:
-        nextState = nextState.copyWith(
-          maxLives: nextState.maxLives + 1,
-          remainingLives: nextState.remainingLives + 1,
-        );
-      case PerkType.timeBoost:
-        nextState = nextState.copyWith(
-          extraTimeLimitBonus: nextState.extraTimeLimitBonus + 10,
-        );
-      case PerkType.twoDigitPermit:
-        nextState = nextState.copyWith(
-          twoDigitUsesPerRound: nextState.twoDigitUsesPerRound + 1,
-        );
       case PerkType.theTwin:
         nextState = nextState.copyWith(
           twoDigitUsesPerRound: nextState.twoDigitUsesPerRound + 1,
@@ -894,16 +881,6 @@ class GameController extends ChangeNotifier {
     );
 
     switch (perk.type) {
-      case PerkType.extraLife:
-        nextState = nextState.copyWith(
-          maxLives: nextState.maxLives + 1,
-          remainingLives: nextState.remainingLives + 1,
-        );
-      case PerkType.timeBoost:
-        nextState = nextState.copyWith(
-          extraTimeLimitBonus: nextState.extraTimeLimitBonus + 10,
-        );
-      case PerkType.twoDigitPermit:
       case PerkType.theTwin:
         nextState = nextState.copyWith(
           twoDigitUsesPerRound: nextState.twoDigitUsesPerRound + 1,

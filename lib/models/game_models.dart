@@ -60,10 +60,12 @@ class PerkOption {
     required this.name,
     required this.icon,
     required this.description,
+    this.svgAssetPath,
   });
 
   final String id;
   final String name;
   final IconData icon;
   final String description;
+  final String? svgAssetPath;
 }

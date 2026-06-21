@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../core/game/calculator_profile.dart';
 import '../core/save/game_save_data.dart';
 import '../models/game_models.dart';
+import 'shared/perk_logo.dart';
 
 class MenuPanel extends StatelessWidget {
   const MenuPanel({
@@ -402,10 +403,13 @@ class _CollectionPerkCard extends StatelessWidget {
                       left: Radius.circular(6),
                     ),
                   ),
-                  child: Icon(
-                    perk.icon,
-                    color: Colors.white,
-                    size: iconWidth * 0.45,
+                  child: Center(
+                    child: PerkLogo(
+                      size: iconWidth * 0.52,
+                      svgAssetPath: perk.svgAssetPath,
+                      icon: perk.icon,
+                      semanticLabel: perk.name,
+                    ),
                   ),
                 ),
                 SizedBox(width: slotHeight * 0.14),

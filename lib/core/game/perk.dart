@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 
 enum PerkType {
-  extraLife,
-  timeBoost,
-  twoDigitPermit,
   ruleBreaker,
   greedyBilly,
   doubleJeopardy,
@@ -26,6 +23,7 @@ class Perk {
     required this.price,
     required this.type,
     required this.icon,
+    this.svgAssetPath,
     this.rarity,
     this.isOneTimeUse = false,
     this.isConsumed = false,
@@ -37,6 +35,7 @@ class Perk {
   final int price;
   final PerkType type;
   final IconData icon;
+  final String? svgAssetPath;
   final String? rarity;
   final bool isOneTimeUse;
   final bool isConsumed;
@@ -48,6 +47,7 @@ class Perk {
     int? price,
     PerkType? type,
     IconData? icon,
+    String? svgAssetPath,
     String? rarity,
     bool? isOneTimeUse,
     bool? isConsumed,
@@ -59,6 +59,7 @@ class Perk {
       price: price ?? this.price,
       type: type ?? this.type,
       icon: icon ?? this.icon,
+      svgAssetPath: svgAssetPath ?? this.svgAssetPath,
       rarity: rarity ?? this.rarity,
       isOneTimeUse: isOneTimeUse ?? this.isOneTimeUse,
       isConsumed: isConsumed ?? this.isConsumed,

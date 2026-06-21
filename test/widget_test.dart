@@ -439,14 +439,15 @@ void main() {
       ownedPerks: const [],
       shopInventory: const [
         ShopItem(
-          id: 'shop_2_extra_life',
+          id: 'shop_2_rule_breaker',
           perk: Perk(
-            id: 'extra_life',
-            name: 'Extra Life',
-            description: 'Gain one additional heart immediately.',
+            id: 'rule_breaker',
+            name: 'Rule Breaker',
+            description: 'Disable random Boss\'s requirement',
             price: 5,
-            type: PerkType.extraLife,
-            icon: Icons.favorite_rounded,
+            type: PerkType.ruleBreaker,
+            icon: Icons.gavel_rounded,
+            svgAssetPath: 'assets/SVG/Rule Breaker.svg',
           ),
           purchased: false,
         ),
@@ -544,14 +545,15 @@ void main() {
       ownedPerks: const [],
       shopInventory: const [
         ShopItem(
-          id: 'shop_2_extra_life',
+          id: 'shop_2_greedy_billy',
           perk: Perk(
-            id: 'extra_life',
-            name: 'Extra Life',
-            description: 'Gain one additional heart immediately.',
-            price: 5,
-            type: PerkType.extraLife,
-            icon: Icons.favorite_rounded,
+            id: 'greedy_billy',
+            name: 'Greedy Billy',
+            description: 'Add an extra \$ for each bonus objective',
+            price: 4,
+            type: PerkType.greedyBilly,
+            icon: Icons.attach_money_rounded,
+            svgAssetPath: 'assets/SVG/Greedy Billy.svg',
           ),
           purchased: false,
         ),
@@ -625,7 +627,7 @@ void main() {
     );
 
     expect(find.text('SHOP'), findsOneWidget);
-    expect(find.text('Extra Life'), findsOneWidget);
+    expect(find.text('Greedy Billy'), findsOneWidget);
     expect(find.text('Reroll'), findsOneWidget);
     expect(find.text('Next Round'), findsOneWidget);
     expect(find.text('No owned perks\nfor this run'), findsOneWidget);
@@ -647,14 +649,15 @@ void main() {
       ownedPerks: const [],
       shopInventory: const [
         ShopItem(
-          id: 'shop_2_extra_life',
+          id: 'shop_2_rule_breaker',
           perk: Perk(
-            id: 'extra_life',
-            name: 'Extra Life',
-            description: 'Gain one additional heart immediately.',
+            id: 'rule_breaker',
+            name: 'Rule Breaker',
+            description: 'Disable random Boss\'s requirement',
             price: 5,
-            type: PerkType.extraLife,
-            icon: Icons.favorite_rounded,
+            type: PerkType.ruleBreaker,
+            icon: Icons.gavel_rounded,
+            svgAssetPath: 'assets/SVG/Rule Breaker.svg',
           ),
           purchased: false,
         ),
@@ -745,48 +748,52 @@ void main() {
       activePerks: const [],
       ownedPerks: const [
         Perk(
-          id: 'time_boost',
-          name: 'Time Boost',
-          description: 'Add 10 seconds to future rounds.',
-          price: 4,
-          type: PerkType.timeBoost,
-          icon: Icons.timer_rounded,
+          id: 'rule_breaker',
+          name: 'Rule Breaker',
+          description: 'Disable random Boss\'s requirement',
+          price: 5,
+          type: PerkType.ruleBreaker,
+          icon: Icons.gavel_rounded,
+          svgAssetPath: 'assets/SVG/Rule Breaker.svg',
         ),
       ],
       shopInventory: const [
         ShopItem(
-          id: 'extra_life',
+          id: 'rule_breaker',
           perk: Perk(
-            id: 'extra_life',
-            name: 'Extra Life',
-            description: 'Gain one additional heart immediately.',
+            id: 'rule_breaker',
+            name: 'Rule Breaker',
+            description: 'Disable random Boss\'s requirement',
             price: 5,
-            type: PerkType.extraLife,
-            icon: Icons.favorite_rounded,
+            type: PerkType.ruleBreaker,
+            icon: Icons.gavel_rounded,
+            svgAssetPath: 'assets/SVG/Rule Breaker.svg',
           ),
           purchased: false,
         ),
         ShopItem(
-          id: 'time_boost',
+          id: 'greedy_billy',
           perk: Perk(
-            id: 'time_boost',
-            name: 'Time Boost',
-            description: 'Add 10 seconds to future rounds.',
+            id: 'greedy_billy',
+            name: 'Greedy Billy',
+            description: 'Add an extra \$ for each bonus objective',
             price: 4,
-            type: PerkType.timeBoost,
-            icon: Icons.timer_rounded,
+            type: PerkType.greedyBilly,
+            icon: Icons.attach_money_rounded,
+            svgAssetPath: 'assets/SVG/Greedy Billy.svg',
           ),
           purchased: true,
         ),
         ShopItem(
-          id: 'two_digit_permit',
+          id: 'enlightened_sight',
           perk: Perk(
-            id: 'two_digit_permit',
-            name: 'Two Digit Permit',
-            description: 'Unlock one two-digit number per round.',
-            price: 6,
-            type: PerkType.twoDigitPermit,
-            icon: Icons.looks_two_rounded,
+            id: 'enlightened_sight',
+            name: 'Enlightened Sight',
+            description: 'Get output hint for your formula',
+            price: 5,
+            type: PerkType.enlightenedSight,
+            icon: Icons.visibility_rounded,
+            svgAssetPath: 'assets/SVG/Enlightened Sight.svg',
           ),
           purchased: false,
         ),

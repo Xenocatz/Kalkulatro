@@ -4,6 +4,7 @@ import '../core/game/bonus_objective.dart';
 import '../core/game/perk.dart';
 import '../core/game/round_reward.dart';
 import '../models/game_models.dart';
+import 'shared/perk_logo.dart';
 
 class GameSidebar extends StatelessWidget {
   const GameSidebar({
@@ -1084,7 +1085,14 @@ class _ShopOfferRow extends StatelessWidget {
                         left: Radius.circular(4),
                       ),
                     ),
-                    child: Icon(item.perk.icon, color: Colors.white, size: 24),
+                    child: Center(
+                      child: PerkLogo(
+                        size: 24,
+                        svgAssetPath: item.perk.svgAssetPath,
+                        icon: item.perk.icon,
+                        semanticLabel: item.perk.name,
+                      ),
+                    ),
                   ),
                   Expanded(
                     child: Padding(

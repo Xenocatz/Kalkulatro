@@ -469,66 +469,6 @@ void main() {
     controller.dispose();
   });
 
-  test('extra life perk increases lives', () {
-    final controller = GameController(
-      roundTimer: buildManualTimer(),
-      random: Random(7),
-    );
-
-    controller.startGame(difficulty: difficultyOptions[1]);
-    controller.grantPerkForTest(
-      perkCatalog.firstWhere((perk) => perk.type == PerkType.extraLife),
-    );
-
-    expect(controller.state.maxLives, 4);
-    expect(controller.state.remainingLives, 4);
-    controller.dispose();
-  });
-
-  test('time boost increases next round time limit', () {
-    final controller = GameController(
-      roundTimer: buildManualTimer(),
-      random: Random(7),
-    );
-
-    controller.startGame(difficulty: difficultyOptions[1]);
-    controller.grantPerkForTest(
-      perkCatalog.firstWhere((perk) => perk.type == PerkType.timeBoost),
-    );
-    enterExpression(controller, controller.state.debugSolution!);
-    controller.submitEquation();
-    controller.continueFromRoundCompletion();
-    controller.startNextRound();
-
-    expect(controller.state.timeLimitSeconds, 70);
-    expect(controller.state.remainingTimeSeconds, 70);
-    controller.dispose();
-  });
-
-  test('two digit permit increases round allowance', () {
-    final controller = GameController(
-      roundTimer: buildManualTimer(),
-      random: Random(7),
-    );
-
-    controller.startGame(difficulty: difficultyOptions[1]);
-    controller.grantPerkForTest(
-      perkCatalog.firstWhere((perk) => perk.type == PerkType.twoDigitPermit),
-    );
-    enterExpression(controller, controller.state.debugSolution!);
-    controller.submitEquation();
-    controller.continueFromRoundCompletion();
-    controller.startNextRound();
-
-    expect(controller.state.twoDigitUsesPerRound, 1);
-    expect(controller.state.remainingTwoDigitUsesThisRound, 1);
-    controller.inputNumber(1);
-    controller.inputNumber(2);
-    expect(controller.state.displayInput, '12');
-    expect(controller.state.remainingTwoDigitUsesThisRound, 0);
-    controller.dispose();
-  });
-
   test('startNextRound clears shop inventory', () {
     final controller = GameController(
       roundTimer: buildManualTimer(),
@@ -563,10 +503,7 @@ void main() {
       're_target',
     };
 
-    expect(
-      perkCatalog.map((perk) => perk.id).toSet(),
-      containsAll(expectedIds),
-    );
+    expect(perkCatalog.map((perk) => perk.id).toSet(), expectedIds);
   });
 
   test('Greedy Billy adds +1 per completed objective', () {
