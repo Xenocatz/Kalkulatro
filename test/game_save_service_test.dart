@@ -18,6 +18,7 @@ void main() {
       currentLives: 2,
       maxLives: 4,
       selectedCalculator: CalculatorType.nebula,
+      selectedDifficultyName: 'Novice',
       ownedPerkIds: const ['greedy_billy', 're_target'],
       shopRerollCost: 0,
       shopRerollCountThisShop: 1,
@@ -61,6 +62,7 @@ void main() {
     expect(restored.money, 17);
     expect(restored.currentLives, 2);
     expect(restored.selectedCalculator, CalculatorType.nebula);
+    expect(restored.selectedDifficultyName, 'Novice');
     expect(restored.ownedPerkIds, ['greedy_billy', 're_target']);
     expect(restored.shopRerollCost, 0);
     expect(restored.shopRerollCountThisShop, 1);
@@ -106,8 +108,11 @@ void main() {
       availableOperators: const ['+', '-', '*', '/', '^', '%'],
     );
 
-    await service.saveGame(state);
-    final save = await service.loadGame();
+    await service.saveGame(state, difficultyName: 'Rookie');
+    final save = await service.loadGame(
+      calculator: CalculatorType.rose,
+      difficultyName: 'Rookie',
+    );
 
     expect(save, isNotNull);
     expect(save!.currentStage, 4);

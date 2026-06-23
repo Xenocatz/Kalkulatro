@@ -53,6 +53,7 @@ class BossRewardScreen extends StatelessWidget {
                     maxLives: gameState.maxLives,
                     remainingTimeSeconds: gameState.remainingTimeSeconds,
                     timeLimitSeconds: gameState.timeLimitSeconds,
+                    isBossStage: gameState.isBossStage,
                     bonusObjectives: gameState.bonusObjectives,
                     activeBonusObjectives: gameState.activeBonusObjectives,
                     onMenuTap: onReturnToMenu,

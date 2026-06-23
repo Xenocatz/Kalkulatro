@@ -108,6 +108,7 @@ class GameSaveData {
     required this.currentLives,
     required this.maxLives,
     required this.selectedCalculator,
+    required this.selectedDifficultyName,
     required this.ownedPerkIds,
     required this.shopRerollCost,
     required this.shopRerollCountThisShop,
@@ -139,6 +140,7 @@ class GameSaveData {
   final int currentLives;
   final int maxLives;
   final CalculatorType selectedCalculator;
+  final String selectedDifficultyName;
   final List<String> ownedPerkIds;
   final int shopRerollCost;
   final int shopRerollCountThisShop;
@@ -169,6 +171,7 @@ class GameSaveData {
       'currentLives': currentLives,
       'maxLives': maxLives,
       'selectedCalculator': selectedCalculator.name,
+      'selectedDifficultyName': selectedDifficultyName,
       'ownedPerkIds': ownedPerkIds,
       'shopRerollCost': shopRerollCost,
       'shopRerollCountThisShop': shopRerollCountThisShop,
@@ -207,6 +210,8 @@ class GameSaveData {
       selectedCalculator: CalculatorType.values.firstWhere(
         (value) => value.name == json['selectedCalculator'],
       ),
+      selectedDifficultyName:
+          json['selectedDifficultyName'] as String? ?? 'Rookie',
       ownedPerkIds: (json['ownedPerkIds'] as List<dynamic>)
           .map((item) => item as String)
           .toList(growable: false),

@@ -15,6 +15,7 @@ class MenuPanel extends StatelessWidget {
     required this.onPlayTap,
     required this.onSettingsTap,
     required this.onCollectionTap,
+    required this.onQuitTap,
   });
 
   final double width;
@@ -22,6 +23,7 @@ class MenuPanel extends StatelessWidget {
   final VoidCallback onPlayTap;
   final VoidCallback onSettingsTap;
   final VoidCallback onCollectionTap;
+  final VoidCallback onQuitTap;
 
   @override
   Widget build(BuildContext context) {
@@ -72,6 +74,7 @@ class MenuPanel extends StatelessWidget {
               height: smallButtonHeight,
               color: Color(0xFFEB5651),
               fontSizeFactor: 0.37,
+              onTap: onQuitTap,
             ),
           ),
           SizedBox(width: gap),
@@ -132,8 +135,10 @@ class CollectionsPopup extends StatefulWidget {
 class _CollectionsPopupState extends State<CollectionsPopup> {
   final PageController _perkPageController = PageController();
   final PageController _calculatorPageController = PageController();
+  final GlobalKey _contentStackKey = GlobalKey();
   int _perkPage = 0;
   int _calculatorPage = 0;
+  _CollectionTooltipData? _tooltipData;
 
   @override
   void dispose() {
@@ -145,28 +150,6 @@ class _CollectionsPopupState extends State<CollectionsPopup> {
   @override
   Widget build(BuildContext context) {
     final showPerks = widget.activeTab == CollectionTab.perks;
-    final perkBubble = widget.selectedPerk == null
-        ? null
-        : _CollectionDescriptionBubble(
-            title: widget.selectedPerk!.name,
-            lines: [
-              'Status: ${widget.ownedPerkIds.contains(widget.selectedPerk!.id) ? 'Owned' : 'Shop item'}',
-              widget.selectedPerk!.description,
-            ],
-          );
-    final calculatorBubble = widget.selectedCalculator == null
-        ? null
-        : _CollectionDescriptionBubble(
-            title: widget.selectedCalculator!.name.replaceAll(' Calc', ''),
-            lines: [
-              'Status: ${widget.savedCalculatorType == widget.selectedCalculator!.type
-                  ? 'Saved run'
-                  : widget.selectedCalculatorType == widget.selectedCalculator!.type
-                  ? 'Selected now'
-                  : 'Ready'}',
-              ...widget.selectedCalculator!.description.split('\n'),
-            ],
-          );
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -179,7 +162,12 @@ class _CollectionsPopupState extends State<CollectionsPopup> {
 
         return GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: widget.onClearSelection,
+          onTap: () {
+            setState(() {
+              _tooltipData = null;
+            });
+            widget.onClearSelection();
+          },
           child: Container(
             width: popupWidth,
             height: popupHeight,
@@ -211,7 +199,12 @@ class _CollectionsPopupState extends State<CollectionsPopup> {
                       child: PopupTab(
                         label: 'PERKS',
                         selected: showPerks,
-                        onTap: widget.onSelectPerksTab,
+                        onTap: () {
+                          setState(() {
+                            _tooltipData = null;
+                          });
+                          widget.onSelectPerksTab();
+                        },
                         height: popupHeight * 0.08,
                       ),
                     ),
@@ -221,7 +214,12 @@ class _CollectionsPopupState extends State<CollectionsPopup> {
                       child: PopupTab(
                         label: 'CALCULATORS',
                         selected: !showPerks,
-                        onTap: widget.onSelectCalculatorsTab,
+                        onTap: () {
+                          setState(() {
+                            _tooltipData = null;
+                          });
+                          widget.onSelectCalculatorsTab();
+                        },
                         height: popupHeight * 0.08,
                       ),
                     ),
@@ -229,47 +227,53 @@ class _CollectionsPopupState extends State<CollectionsPopup> {
                 ),
                 SizedBox(height: popupHeight * 0.05),
                 Expanded(
-                  child: Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      Positioned.fill(
-                        child: showPerks
-                            ? _CollectionPerksView(
-                                perks: widget.perks,
-                                selectedPerk: widget.selectedPerk,
-                                controller: _perkPageController,
-                                onPageChanged: (value) {
-                                  setState(() {
-                                    _perkPage = value;
-                                  });
-                                },
-                                onPerkTap: widget.onPerkTap,
-                              )
-                            : _CollectionCalculatorsView(
-                                calculators: widget.calculators,
-                                selectedCalculator: widget.selectedCalculator,
-                                controller: _calculatorPageController,
-                                onPageChanged: (value) {
-                                  setState(() {
-                                    _calculatorPage = value;
-                                  });
-                                },
-                                onCalculatorTap: widget.onCalculatorTap,
-                              ),
-                      ),
-                      if (showPerks && perkBubble != null)
-                        Positioned(
-                          left: popupWidth * 0.02,
-                          top: -popupHeight * 0.015,
-                          child: perkBubble,
-                        ),
-                      if (!showPerks && calculatorBubble != null)
-                        Positioned(
-                          left: popupWidth * 0.02,
-                          top: -popupHeight * 0.015,
-                          child: calculatorBubble,
-                        ),
-                    ],
+                  child: LayoutBuilder(
+                    builder: (context, innerConstraints) {
+                      return Stack(
+                        key: _contentStackKey,
+                        clipBehavior: Clip.none,
+                        children: [
+                          Positioned.fill(
+                            child: showPerks
+                                ? _CollectionPerksView(
+                                    perks: widget.perks,
+                                    selectedPerk: widget.selectedPerk,
+                                    tooltipHostKey: _contentStackKey,
+                                    controller: _perkPageController,
+                                    onPageChanged: (value) {
+                                      setState(() {
+                                        _perkPage = value;
+                                        _tooltipData = null;
+                                      });
+                                    },
+                                    onPerkTap: widget.onPerkTap,
+                                    onTooltipRequested: _showPerkTooltip,
+                                  )
+                                : _CollectionCalculatorsView(
+                                    calculators: widget.calculators,
+                                    selectedCalculator:
+                                        widget.selectedCalculator,
+                                    tooltipHostKey: _contentStackKey,
+                                    controller: _calculatorPageController,
+                                    onPageChanged: (value) {
+                                      setState(() {
+                                        _calculatorPage = value;
+                                        _tooltipData = null;
+                                      });
+                                    },
+                                    onCalculatorTap: widget.onCalculatorTap,
+                                    onTooltipRequested: _showCalculatorTooltip,
+                                  ),
+                          ),
+                          if (_tooltipData != null)
+                            _CollectionTooltipBubble(
+                              data: _tooltipData!,
+                              maxWidth: popupWidth * 0.34,
+                              availableWidth: innerConstraints.maxWidth,
+                            ),
+                        ],
+                      );
+                    },
                   ),
                 ),
                 SizedBox(height: popupHeight * 0.025),
@@ -296,22 +300,56 @@ class _CollectionsPopupState extends State<CollectionsPopup> {
     final count = (itemCount / 4).ceil();
     return count < 1 ? 1 : count;
   }
+
+  void _showPerkTooltip(PerkOption perk, Rect anchorRect) {
+    setState(() {
+      _tooltipData = _CollectionTooltipData(
+        title: perk.name,
+        lines: [
+          'Status: ${widget.ownedPerkIds.contains(perk.id) ? 'Owned' : 'Shop item'}',
+          perk.description,
+        ],
+        anchorRect: anchorRect,
+      );
+    });
+  }
+
+  void _showCalculatorTooltip(CalculatorOption calculator, Rect anchorRect) {
+    setState(() {
+      _tooltipData = _CollectionTooltipData(
+        title: calculator.name.replaceAll(' Calc', ''),
+        lines: [
+          'Status: ${widget.savedCalculatorType == calculator.type
+              ? 'Saved run'
+              : widget.selectedCalculatorType == calculator.type
+              ? 'Selected now'
+              : 'Ready'}',
+          ...calculator.description.split('\n'),
+        ],
+        anchorRect: anchorRect,
+      );
+    });
+  }
 }
 
 class _CollectionPerksView extends StatelessWidget {
   const _CollectionPerksView({
     required this.perks,
     required this.selectedPerk,
+    required this.tooltipHostKey,
     required this.controller,
     required this.onPageChanged,
     required this.onPerkTap,
+    required this.onTooltipRequested,
   });
 
   final List<PerkOption> perks;
   final PerkOption? selectedPerk;
+  final GlobalKey tooltipHostKey;
   final PageController controller;
   final ValueChanged<int> onPageChanged;
   final ValueChanged<PerkOption> onPerkTap;
+  final void Function(PerkOption perk, Rect anchorRect) onTooltipRequested;
 
   @override
   Widget build(BuildContext context) {
@@ -326,7 +364,9 @@ class _CollectionPerksView extends StatelessWidget {
         return _CollectionPerkPage(
           perks: pageItems,
           selectedPerk: selectedPerk,
+          tooltipHostKey: tooltipHostKey,
           onPerkTap: onPerkTap,
+          onTooltipRequested: onTooltipRequested,
         );
       },
     );
@@ -337,16 +377,21 @@ class _CollectionCalculatorsView extends StatelessWidget {
   const _CollectionCalculatorsView({
     required this.calculators,
     required this.selectedCalculator,
+    required this.tooltipHostKey,
     required this.controller,
     required this.onPageChanged,
     required this.onCalculatorTap,
+    required this.onTooltipRequested,
   });
 
   final List<CalculatorOption> calculators;
   final CalculatorOption? selectedCalculator;
+  final GlobalKey tooltipHostKey;
   final PageController controller;
   final ValueChanged<int> onPageChanged;
   final ValueChanged<CalculatorOption> onCalculatorTap;
+  final void Function(CalculatorOption calculator, Rect anchorRect)
+  onTooltipRequested;
 
   @override
   Widget build(BuildContext context) {
@@ -361,7 +406,9 @@ class _CollectionCalculatorsView extends StatelessWidget {
         return _CollectionCalculatorPage(
           calculators: pageItems,
           selectedCalculator: selectedCalculator,
+          tooltipHostKey: tooltipHostKey,
           onCalculatorTap: onCalculatorTap,
+          onTooltipRequested: onTooltipRequested,
         );
       },
     );
@@ -372,74 +419,88 @@ class _CollectionPerkCard extends StatelessWidget {
   const _CollectionPerkCard({
     required this.perk,
     required this.selected,
+    required this.tooltipHostKey,
     required this.onTap,
+    required this.onTooltipRequested,
   });
 
   final PerkOption perk;
   final bool selected;
+  final GlobalKey tooltipHostKey;
   final VoidCallback onTap;
+  final void Function(Rect anchorRect) onTooltipRequested;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
+    final cardKey = GlobalKey();
+
+    return MouseRegion(
+      onEnter: (_) =>
+          onTooltipRequested(_resolveAnchorRect(cardKey, tooltipHostKey)),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final slotHeight = constraints.maxHeight;
           final iconWidth = slotHeight.clamp(40.0, 54.0);
 
-          return Container(
-            decoration: BoxDecoration(
-              color: selected
-                  ? const Color(0xFFE8D7EC)
-                  : const Color(0xFFEEDFF0),
-              borderRadius: BorderRadius.circular(6),
-              border: selected
-                  ? Border.all(color: const Color(0xFF33C4F0), width: 2)
-                  : null,
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: iconWidth,
-                  height: double.infinity,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFF390957),
-                    borderRadius: BorderRadius.horizontal(
-                      left: Radius.circular(6),
-                    ),
-                  ),
-                  child: Center(
-                    child: PerkLogo(
-                      size: iconWidth * 0.52,
-                      svgAssetPath: perk.svgAssetPath,
-                      icon: perk.icon,
-                      semanticLabel: perk.name,
-                    ),
-                  ),
-                ),
-                SizedBox(width: slotHeight * 0.14),
-                Expanded(
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: slotHeight * 0.12,
+          return GestureDetector(
+            onTap: () {
+              onTooltipRequested(_resolveAnchorRect(cardKey, tooltipHostKey));
+              onTap();
+            },
+            child: Container(
+              key: cardKey,
+              decoration: BoxDecoration(
+                color: selected
+                    ? const Color(0xFFE8D7EC)
+                    : const Color(0xFFEEDFF0),
+                borderRadius: BorderRadius.circular(6),
+                border: selected
+                    ? Border.all(color: const Color(0xFF33C4F0), width: 2)
+                    : null,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: iconWidth,
+                    height: double.infinity,
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF390957),
+                      borderRadius: BorderRadius.horizontal(
+                        left: Radius.circular(6),
+                      ),
                     ),
                     child: Center(
-                      child: Text(
-                        perk.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.black,
-                          fontSize: slotHeight * 0.18,
-                          fontWeight: FontWeight.w900,
-                          height: 1.05,
+                      child: PerkLogo(
+                        size: iconWidth * 0.52,
+                        svgAssetPath: perk.svgAssetPath,
+                        icon: perk.icon,
+                        semanticLabel: perk.name,
+                      ),
+                    ),
+                  ),
+                  SizedBox(width: slotHeight * 0.14),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: slotHeight * 0.12,
+                      ),
+                      child: Center(
+                        child: Text(
+                          perk.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.black,
+                            fontSize: slotHeight * 0.18,
+                            fontWeight: FontWeight.w900,
+                            height: 1.05,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           );
         },
@@ -452,84 +513,146 @@ class _CollectionCalculatorCard extends StatelessWidget {
   const _CollectionCalculatorCard({
     required this.calculator,
     required this.selected,
+    required this.tooltipHostKey,
     required this.onTap,
+    required this.onTooltipRequested,
   });
 
   final CalculatorOption calculator;
   final bool selected;
+  final GlobalKey tooltipHostKey;
   final VoidCallback onTap;
+  final void Function(Rect anchorRect) onTooltipRequested;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Semantics(
-        label: calculator.name.replaceAll(' Calc', ''),
-        button: true,
-        child: Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: Colors.transparent,
-            border: selected
-                ? Border.all(color: const Color(0xFF33C4F0), width: 2)
-                : null,
-            borderRadius: BorderRadius.circular(6),
+    final cardKey = GlobalKey();
+
+    return MouseRegion(
+      onEnter: (_) =>
+          onTooltipRequested(_resolveAnchorRect(cardKey, tooltipHostKey)),
+      child: GestureDetector(
+        onTap: () {
+          onTooltipRequested(_resolveAnchorRect(cardKey, tooltipHostKey));
+          onTap();
+        },
+        child: Semantics(
+          label: calculator.name.replaceAll(' Calc', ''),
+          button: true,
+          child: Container(
+            key: cardKey,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: Colors.transparent,
+              border: selected
+                  ? Border.all(color: const Color(0xFF33C4F0), width: 2)
+                  : null,
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: Image.asset(calculator.assetPath, fit: BoxFit.contain),
           ),
-          child: Image.asset(calculator.assetPath, fit: BoxFit.contain),
         ),
       ),
     );
   }
 }
 
-class _CollectionDescriptionBubble extends StatelessWidget {
-  const _CollectionDescriptionBubble({
+class _CollectionTooltipData {
+  const _CollectionTooltipData({
     required this.title,
     required this.lines,
+    required this.anchorRect,
   });
 
   final String title;
   final List<String> lines;
+  final Rect anchorRect;
+}
+
+class _CollectionTooltipBubble extends StatelessWidget {
+  const _CollectionTooltipBubble({
+    required this.data,
+    required this.maxWidth,
+    required this.availableWidth,
+  });
+
+  final _CollectionTooltipData data;
+  final double maxWidth;
+  final double availableWidth;
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 240),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        decoration: BoxDecoration(
-          color: const Color(0xFFCECECE),
-          borderRadius: BorderRadius.circular(6),
-        ),
+    const pointerHeight = 8.0;
+    const gap = 10.0;
+    final bubbleHeight = (52.0 + (data.lines.length * 16.0)).clamp(72.0, 136.0);
+    final bubbleWidth = maxWidth.clamp(180.0, 240.0);
+
+    const horizontalOverflow = 42.0;
+    final left = (data.anchorRect.center.dx - (bubbleWidth / 2))
+        .clamp(
+          -horizontalOverflow,
+          math.max(0.0, availableWidth - bubbleWidth) + horizontalOverflow,
+        )
+        .toDouble();
+    final top = math.max(
+      -48.0,
+      data.anchorRect.top - bubbleHeight - pointerHeight - gap,
+    );
+    final pointerLeft = (data.anchorRect.center.dx - left - 7)
+        .clamp(10.0, bubbleWidth - 24.0)
+        .toDouble();
+
+    return Positioned(
+      left: left,
+      top: top,
+      child: IgnorePointer(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(
-              title,
-              style: const TextStyle(
-                color: Colors.black,
-                fontSize: 13,
-                fontWeight: FontWeight.w900,
+            Container(
+              width: bubbleWidth,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFFCECECE),
+                borderRadius: BorderRadius.circular(6),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x33000000),
+                    blurRadius: 10,
+                    offset: Offset(0, 5),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    data.title,
+                    style: const TextStyle(
+                      color: Colors.black,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  for (final line in data.lines)
+                    Text(
+                      '• $line',
+                      style: const TextStyle(
+                        color: Color(0xFF1F1F1F),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        height: 1.1,
+                      ),
+                    ),
+                ],
               ),
             ),
-            const SizedBox(height: 4),
-            for (final line in lines)
-              Text(
-                '• $line',
-                style: const TextStyle(
-                  color: Color(0xFF1F1F1F),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  height: 1.1,
-                ),
-              ),
-            const SizedBox(height: 6),
-            Align(
-              alignment: Alignment.centerLeft,
+            Padding(
+              padding: EdgeInsets.only(left: pointerLeft),
               child: CustomPaint(
-                size: const Size(14, 8),
+                size: const Size(14, pointerHeight),
                 painter: _BubblePointerPainter(),
               ),
             ),
@@ -544,12 +667,16 @@ class _CollectionPerkPage extends StatelessWidget {
   const _CollectionPerkPage({
     required this.perks,
     required this.selectedPerk,
+    required this.tooltipHostKey,
     required this.onPerkTap,
+    required this.onTooltipRequested,
   });
 
   final List<PerkOption> perks;
   final PerkOption? selectedPerk;
+  final GlobalKey tooltipHostKey;
   final ValueChanged<PerkOption> onPerkTap;
+  final void Function(PerkOption perk, Rect anchorRect) onTooltipRequested;
 
   @override
   Widget build(BuildContext context) {
@@ -598,7 +725,9 @@ class _CollectionPerkPage extends StatelessWidget {
     return _CollectionPerkCard(
       perk: perk,
       selected: selectedPerk?.name == perk.name,
+      tooltipHostKey: tooltipHostKey,
       onTap: () => onPerkTap(perk),
+      onTooltipRequested: (anchorRect) => onTooltipRequested(perk, anchorRect),
     );
   }
 }
@@ -607,12 +736,17 @@ class _CollectionCalculatorPage extends StatelessWidget {
   const _CollectionCalculatorPage({
     required this.calculators,
     required this.selectedCalculator,
+    required this.tooltipHostKey,
     required this.onCalculatorTap,
+    required this.onTooltipRequested,
   });
 
   final List<CalculatorOption> calculators;
   final CalculatorOption? selectedCalculator;
+  final GlobalKey tooltipHostKey;
   final ValueChanged<CalculatorOption> onCalculatorTap;
+  final void Function(CalculatorOption calculator, Rect anchorRect)
+  onTooltipRequested;
 
   @override
   Widget build(BuildContext context) {
@@ -631,7 +765,13 @@ class _CollectionCalculatorPage extends StatelessWidget {
                           selected:
                               selectedCalculator?.name ==
                               calculators[index].name,
+                          tooltipHostKey: tooltipHostKey,
                           onTap: () => onCalculatorTap(calculators[index]),
+                          onTooltipRequested: (anchorRect) =>
+                              onTooltipRequested(
+                                calculators[index],
+                                anchorRect,
+                              ),
                         )
                       : const SizedBox.shrink(),
                 ),
@@ -697,6 +837,17 @@ List<List<T>> _chunked<T>(List<T> items, int chunkSize) {
     chunks.add(items.sublist(start, end));
   }
   return chunks.isEmpty ? <List<T>>[<T>[]] : chunks;
+}
+
+Rect _resolveAnchorRect(GlobalKey itemKey, GlobalKey hostKey) {
+  final itemBox = itemKey.currentContext?.findRenderObject() as RenderBox?;
+  final hostBox = hostKey.currentContext?.findRenderObject() as RenderBox?;
+  if (itemBox == null || hostBox == null) {
+    return Rect.zero;
+  }
+
+  final topLeft = itemBox.localToGlobal(Offset.zero, ancestor: hostBox);
+  return topLeft & itemBox.size;
 }
 
 class SettingsPopup extends StatelessWidget {
@@ -1304,41 +1455,43 @@ class CalculatorCard extends StatelessWidget {
                           vertical: height * 0.03,
                         ),
                         child: savedMode
-                            ? SingleChildScrollView(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (savedGameData == null)
-                                      const Center(
-                                        child: Text(
-                                          'No saved run',
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                            color: Color(0xFF2A2B2F),
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                          ),
+                            ? savedGameData == null
+                                  ? const Center(
+                                      child: Text(
+                                        'no saved game yet',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: Color(0xFF2A2B2F),
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          height: 1.2,
                                         ),
-                                      )
-                                    else ...[
-                                      SavedStatLine(
-                                        label: 'Round',
-                                        value: '${savedGameData!.currentStage}',
                                       ),
-                                      SavedStatLine(
-                                        label: 'Money',
-                                        value: '\$${savedGameData!.money}',
+                                    )
+                                  : SingleChildScrollView(
+                                      child: Column(
+                                        mainAxisAlignment:
+                                            MainAxisAlignment.center,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          SavedStatLine(
+                                            label: 'Round',
+                                            value:
+                                                '${savedGameData!.currentStage}',
+                                          ),
+                                          SavedStatLine(
+                                            label: 'Money',
+                                            value: '\$${savedGameData!.money}',
+                                          ),
+                                          SavedStatLine(
+                                            label: 'Hearts',
+                                            value:
+                                                '${savedGameData!.currentLives}/${savedGameData!.maxLives}',
+                                          ),
+                                        ],
                                       ),
-                                      SavedStatLine(
-                                        label: 'Hearts',
-                                        value:
-                                            '${savedGameData!.currentLives}/${savedGameData!.maxLives}',
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              )
+                                    )
                             : Center(
                                 child: Text(
                                   calculator.description,

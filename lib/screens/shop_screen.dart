@@ -34,6 +34,8 @@ class ShopScreen extends StatefulWidget {
 
 class _ShopScreenState extends State<ShopScreen> {
   ShopItem? _selectedOffer;
+  HintTooltipData? _activeOfferHint;
+  final GlobalKey _tooltipHostKey = GlobalKey();
 
   @override
   void didUpdateWidget(covariant ShopScreen oldWidget) {
@@ -46,6 +48,7 @@ class _ShopScreenState extends State<ShopScreen> {
     );
     if (!stillExists) {
       _selectedOffer = null;
+      _activeOfferHint = null;
     }
   }
 
@@ -62,6 +65,7 @@ class _ShopScreenState extends State<ShopScreen> {
         final panelGap = width * (32 / 756);
 
         return Stack(
+          key: _tooltipHostKey,
           fit: StackFit.expand,
           children: [
             const BackgroundLayer(),
@@ -80,6 +84,7 @@ class _ShopScreenState extends State<ShopScreen> {
                     maxLives: widget.gameState.maxLives,
                     remainingTimeSeconds: widget.gameState.remainingTimeSeconds,
                     timeLimitSeconds: widget.gameState.timeLimitSeconds,
+                    isBossStage: widget.gameState.isBossStage,
                     bonusObjectives: widget.gameState.bonusObjectives,
                     activeBonusObjectives:
                         widget.gameState.activeBonusObjectives,
@@ -92,14 +97,19 @@ class _ShopScreenState extends State<ShopScreen> {
                     child: Padding(
                       padding: EdgeInsets.only(top: height * (68 / 360)),
                       child: ShopCenterPanel(
+                        tooltipHostKey: _tooltipHostKey,
                         money: widget.gameState.money,
                         rerollCost: widget.gameState.shopRerollCost,
                         offers: widget.gameState.shopInventory,
                         ownedPerkCount: widget.gameState.ownedPerks.length,
-                        selectedOffer: _selectedOffer,
-                        onOfferTap: (offer) {
+                        onOfferTap: (offer, anchorRect) {
                           setState(() {
                             _selectedOffer = offer;
+                            _activeOfferHint = HintTooltipData(
+                              title: offer.perk.name,
+                              text: offer.perk.description,
+                              anchorRect: anchorRect,
+                            );
                           });
                         },
                         onRerollTap: widget.onRerollTap,
@@ -121,6 +131,15 @@ class _ShopScreenState extends State<ShopScreen> {
                 ],
               ),
             ),
+            if (_activeOfferHint != null)
+              PerkStatusOverlay(
+                data: _activeOfferHint!,
+                onDismiss: () {
+                  setState(() {
+                    _activeOfferHint = null;
+                  });
+                },
+              ),
           ],
         );
       },

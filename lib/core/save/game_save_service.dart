@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../game/calculator_profile.dart';
 import '../game/game_state.dart';
 import '../math/equation_token.dart';
 import 'game_save_data.dart';
@@ -54,10 +55,14 @@ class GameSaveService {
     : _store = store ?? const SharedPreferencesSaveStore();
 
   static const String saveKey = 'kalkulatro2_runtime_save';
+  static const String saveKeyPrefix = 'kalkulatro2_runtime_save_slot';
 
   final SaveStore _store;
 
-  Future<void> saveGame(GameState state) async {
+  Future<void> saveGame(
+    GameState state, {
+    required String difficultyName,
+  }) async {
     final saveData = GameSaveData(
       id: 'runtime_save',
       savedAt: DateTime.now(),
@@ -66,6 +71,7 @@ class GameSaveService {
       currentLives: state.remainingLives,
       maxLives: state.maxLives,
       selectedCalculator: state.selectedCalculator,
+      selectedDifficultyName: difficultyName,
       ownedPerkIds: state.ownedPerks
           .map((perk) => perk.id)
           .toList(growable: false),
@@ -95,11 +101,23 @@ class GameSaveService {
       remainingTwoDigitUsesThisRound: state.remainingTwoDigitUsesThisRound,
       unlockedExtraOperatorIds: state.unlockedExtraOperatorIds,
     );
-    await _store.write(saveKey, jsonEncode(saveData.toJson()));
+    await _store.write(
+      _slotKey(
+        calculator: state.selectedCalculator,
+        difficultyName: difficultyName,
+      ),
+      jsonEncode(saveData.toJson()),
+    );
   }
 
-  Future<GameSaveData?> loadGame() async {
-    final raw = await _store.read(saveKey);
+  Future<GameSaveData?> loadGame({
+    CalculatorType? calculator,
+    String? difficultyName,
+  }) async {
+    final raw = await _loadRawSave(
+      calculator: calculator,
+      difficultyName: difficultyName,
+    );
     if (raw == null || raw.isEmpty) {
       return null;
     }
@@ -111,12 +129,27 @@ class GameSaveService {
     return GameSaveData.fromJson(decoded);
   }
 
-  Future<bool> hasSave() async {
-    final raw = await _store.read(saveKey);
+  Future<bool> hasSave({
+    CalculatorType? calculator,
+    String? difficultyName,
+  }) async {
+    final raw = await _loadRawSave(
+      calculator: calculator,
+      difficultyName: difficultyName,
+    );
     return raw != null && raw.isNotEmpty;
   }
 
-  Future<void> deleteSave() async {
+  Future<void> deleteSave({
+    CalculatorType? calculator,
+    String? difficultyName,
+  }) async {
+    if (calculator != null && difficultyName != null) {
+      await _store.delete(
+        _slotKey(calculator: calculator, difficultyName: difficultyName),
+      );
+      return;
+    }
     await _store.delete(saveKey);
   }
 
@@ -133,5 +166,49 @@ class GameSaveService {
           };
         })
         .toList(growable: false);
+  }
+
+  Future<String?> _loadRawSave({
+    CalculatorType? calculator,
+    String? difficultyName,
+  }) async {
+    if (calculator != null && difficultyName != null) {
+      final slotRaw = await _store.read(
+        _slotKey(calculator: calculator, difficultyName: difficultyName),
+      );
+      if (slotRaw != null && slotRaw.isNotEmpty) {
+        return slotRaw;
+      }
+    }
+
+    final legacyRaw = await _store.read(saveKey);
+    if (legacyRaw == null || legacyRaw.isEmpty) {
+      return null;
+    }
+    if (calculator == null || difficultyName == null) {
+      return legacyRaw;
+    }
+
+    final decoded = jsonDecode(legacyRaw);
+    if (decoded is! Map<String, dynamic>) {
+      return null;
+    }
+    final legacySave = GameSaveData.fromJson(decoded);
+    if (legacySave.selectedCalculator == calculator &&
+        legacySave.selectedDifficultyName == difficultyName) {
+      return legacyRaw;
+    }
+    return null;
+  }
+
+  String _slotKey({
+    required CalculatorType calculator,
+    required String difficultyName,
+  }) {
+    final normalizedDifficulty = difficultyName
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'^_+|_+$'), '');
+    return '${saveKeyPrefix}__${calculator.name}__$normalizedDifficulty';
   }
 }

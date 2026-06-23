@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../core/config/perk_catalog.dart';
@@ -7,6 +9,22 @@ import '../core/game/perk.dart';
 import '../core/game/round_reward.dart';
 import '../models/game_models.dart';
 import 'shared/perk_logo.dart';
+
+enum HintTooltipPlacement { above, left }
+
+class HintTooltipData {
+  const HintTooltipData({
+    required this.text,
+    required this.anchorRect,
+    this.title,
+    this.placement = HintTooltipPlacement.above,
+  });
+
+  final String? title;
+  final String text;
+  final Rect anchorRect;
+  final HintTooltipPlacement placement;
+}
 
 class GameSidebar extends StatelessWidget {
   const GameSidebar({
@@ -20,6 +38,7 @@ class GameSidebar extends StatelessWidget {
     required this.maxLives,
     required this.remainingTimeSeconds,
     required this.timeLimitSeconds,
+    required this.isBossStage,
     required this.bonusObjectives,
     required this.activeBonusObjectives,
     required this.onMenuTap,
@@ -35,6 +54,7 @@ class GameSidebar extends StatelessWidget {
   final int maxLives;
   final int remainingTimeSeconds;
   final int timeLimitSeconds;
+  final bool isBossStage;
   final List<String> bonusObjectives;
   final List<BonusObjective> activeBonusObjectives;
   final VoidCallback onMenuTap;
@@ -153,7 +173,7 @@ class GameSidebar extends StatelessWidget {
                   ),
                   alignment: Alignment.centerLeft,
                   child: Text(
-                    'BONUS\nOBJECTIVES',
+                    isBossStage ? 'REQUIREMENTS' : 'BONUS\nOBJECTIVES',
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: height * 0.027,
@@ -170,6 +190,7 @@ class GameSidebar extends StatelessWidget {
             child: ObjectiveList(
               width: width,
               height: height,
+              isBossStage: isBossStage,
               bonusObjectives: bonusObjectives,
               activeBonusObjectives: activeBonusObjectives,
             ),
@@ -410,12 +431,14 @@ class ObjectiveList extends StatelessWidget {
     super.key,
     required this.width,
     required this.height,
+    required this.isBossStage,
     required this.bonusObjectives,
     required this.activeBonusObjectives,
   });
 
   final double width;
   final double height;
+  final bool isBossStage;
   final List<String> bonusObjectives;
   final List<BonusObjective> activeBonusObjectives;
 
@@ -476,11 +499,18 @@ class ObjectiveList extends StatelessWidget {
                     child: Text(
                       activeObjective == null
                           ? ''
-                          : '+\$${activeObjective.rewardMoney}',
+                          : (isBossStage
+                                ? '\$${activeObjective.rewardMoney}'
+                                : '+\$${activeObjective.rewardMoney}'),
                       style: TextStyle(
                         color: const Color(0xFFF7E95F),
                         fontSize: height * 0.025,
                         fontWeight: FontWeight.w900,
+                        decoration: isBossStage
+                            ? TextDecoration.lineThrough
+                            : TextDecoration.none,
+                        decorationColor: const Color(0xFFF7E95F),
+                        decorationThickness: 2,
                       ),
                     ),
                   ),
@@ -737,6 +767,7 @@ class RoundCompletePanel extends StatelessWidget {
     required this.submittedEquation,
     required this.bonusObjectives,
     required this.completedBonusObjectiveCount,
+    required this.isBossStage,
     required this.bossRequirementMessage,
     required this.onContinueTap,
   });
@@ -748,6 +779,7 @@ class RoundCompletePanel extends StatelessWidget {
   final String? submittedEquation;
   final List<BonusObjective> bonusObjectives;
   final int completedBonusObjectiveCount;
+  final bool isBossStage;
   final String? bossRequirementMessage;
   final VoidCallback onContinueTap;
 
@@ -842,31 +874,33 @@ class RoundCompletePanel extends StatelessWidget {
                                           label: 'Base reward',
                                           value: '+\$${reward!.baseReward}',
                                         ),
-                                        const SizedBox(height: 8),
-                                        _RewardLine(
-                                          label:
-                                              'Time bonus (${formatTime(remainingTimeSeconds, remainingTimeSeconds == 0 ? 60 : remainingTimeSeconds)})',
-                                          value: '+\$${reward!.timeBonus}',
-                                        ),
-                                        const SizedBox(height: 8),
-                                        _RewardLine(
-                                          label: 'Stage bonus',
-                                          value: '+\$${reward!.stageBonus}',
-                                        ),
-                                        const SizedBox(height: 8),
-                                        _RewardLine(
-                                          label: 'Objective bonus',
-                                          value:
-                                              '+\$${reward!.bonusObjectiveReward}',
-                                        ),
-                                        if (reward!.calculatorBonusReward >
-                                            0) ...[
+                                        if (!isBossStage) ...[
                                           const SizedBox(height: 8),
                                           _RewardLine(
-                                            label: 'Calculator bonus',
-                                            value:
-                                                '+\$${reward!.calculatorBonusReward}',
+                                            label:
+                                                'Time bonus (${formatTime(remainingTimeSeconds, remainingTimeSeconds == 0 ? 60 : remainingTimeSeconds)})',
+                                            value: '+\$${reward!.timeBonus}',
                                           ),
+                                          const SizedBox(height: 8),
+                                          _RewardLine(
+                                            label: 'Stage bonus',
+                                            value: '+\$${reward!.stageBonus}',
+                                          ),
+                                          const SizedBox(height: 8),
+                                          _RewardLine(
+                                            label: 'Objective bonus',
+                                            value:
+                                                '+\$${reward!.bonusObjectiveReward}',
+                                          ),
+                                          if (reward!.calculatorBonusReward >
+                                              0) ...[
+                                            const SizedBox(height: 8),
+                                            _RewardLine(
+                                              label: 'Calculator bonus',
+                                              value:
+                                                  '+\$${reward!.calculatorBonusReward}',
+                                            ),
+                                          ],
                                         ],
                                         const SizedBox(height: 10),
                                         const Divider(
@@ -904,10 +938,13 @@ class RoundCompletePanel extends StatelessWidget {
                               const SizedBox(height: 12),
                               for (final objective in bonusObjectives) ...[
                                 _RewardLine(
-                                  label:
-                                      '${objective.title} ${objective.completed ? "Completed" : "Failed"}',
-                                  value:
-                                      '+\$${objective.completed ? objective.rewardMoney : 0}',
+                                  label: isBossStage
+                                      ? '${objective.title} ${objective.completed ? "Met" : "Missed"}'
+                                      : '${objective.title} ${objective.completed ? "Completed" : "Failed"}',
+                                  value: isBossStage
+                                      ? '\$${objective.rewardMoney}'
+                                      : '+\$${objective.completed ? objective.rewardMoney : 0}',
+                                  crossedOut: isBossStage,
                                 ),
                                 const SizedBox(height: 6),
                               ],
@@ -985,11 +1022,13 @@ class _RewardLine extends StatelessWidget {
     required this.label,
     required this.value,
     this.emphasize = false,
+    this.crossedOut = false,
   });
 
   final String label;
   final String value;
   final bool emphasize;
+  final bool crossedOut;
 
   @override
   Widget build(BuildContext context) {
@@ -1013,6 +1052,13 @@ class _RewardLine extends StatelessWidget {
                 : const Color(0xFF350B58),
             fontSize: emphasize ? 16 : 14,
             fontWeight: FontWeight.w900,
+            decoration: crossedOut
+                ? TextDecoration.lineThrough
+                : TextDecoration.none,
+            decorationColor: emphasize
+                ? const Color(0xFFBB0D64)
+                : const Color(0xFF350B58),
+            decorationThickness: crossedOut ? 2 : null,
           ),
         ),
       ],
@@ -1023,23 +1069,23 @@ class _RewardLine extends StatelessWidget {
 class ShopCenterPanel extends StatelessWidget {
   const ShopCenterPanel({
     super.key,
+    required this.tooltipHostKey,
     required this.money,
     required this.rerollCost,
     required this.offers,
     required this.ownedPerkCount,
-    required this.selectedOffer,
     required this.onOfferTap,
     required this.onRerollTap,
     required this.onBuyTap,
     required this.onNextRoundTap,
   });
 
+  final GlobalKey tooltipHostKey;
   final int money;
   final int rerollCost;
   final List<ShopItem> offers;
   final int ownedPerkCount;
-  final ShopItem? selectedOffer;
-  final ValueChanged<ShopItem> onOfferTap;
+  final void Function(ShopItem offer, Rect anchorRect) onOfferTap;
   final VoidCallback onRerollTap;
   final ValueChanged<String> onBuyTap;
   final VoidCallback onNextRoundTap;
@@ -1106,31 +1152,6 @@ class ShopCenterPanel extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(height: 12),
-                            SizedBox(
-                              height: 42,
-                              child: selectedOffer == null
-                                  ? const SizedBox.shrink()
-                                  : Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 16,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFFC5C2D1),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
-                                      alignment: Alignment.center,
-                                      child: Text(
-                                        selectedOffer!.perk.description,
-                                        textAlign: TextAlign.center,
-                                        style: const TextStyle(
-                                          color: Color(0xFF350B58),
-                                          fontSize: 13,
-                                          fontWeight: FontWeight.w900,
-                                        ),
-                                      ),
-                                    ),
-                            ),
-                            const SizedBox(height: 12),
                             if (offers.isEmpty)
                               const _ShopEmptyState(
                                 message: 'Shop inventory is not available yet',
@@ -1138,10 +1159,12 @@ class ShopCenterPanel extends StatelessWidget {
                             else
                               for (final offer in offers) ...[
                                 _ShopOfferRow(
+                                  tooltipHostKey: tooltipHostKey,
                                   item: offer,
                                   canAfford: money >= offer.perk.price,
                                   canBuyMorePerks: ownedPerkCount < 3,
-                                  onTap: () => onOfferTap(offer),
+                                  onTap: (anchorRect) =>
+                                      onOfferTap(offer, anchorRect),
                                   onBuyTap: () => onBuyTap(offer.id),
                                 ),
                                 const SizedBox(height: 16),
@@ -1237,6 +1260,7 @@ class ShopCenterPanel extends StatelessWidget {
 
 class _ShopOfferRow extends StatelessWidget {
   const _ShopOfferRow({
+    required this.tooltipHostKey,
     required this.item,
     required this.canAfford,
     required this.canBuyMorePerks,
@@ -1244,14 +1268,16 @@ class _ShopOfferRow extends StatelessWidget {
     required this.onBuyTap,
   });
 
+  final GlobalKey tooltipHostKey;
   final ShopItem item;
   final bool canAfford;
   final bool canBuyMorePerks;
-  final VoidCallback onTap;
+  final ValueChanged<Rect> onTap;
   final VoidCallback onBuyTap;
 
   @override
   Widget build(BuildContext context) {
+    final rowKey = GlobalKey();
     final isBuyDisabled = item.purchased || !canAfford || !canBuyMorePerks;
     final buttonText = item.purchased
         ? 'Owned'
@@ -1259,82 +1285,86 @@ class _ShopOfferRow extends StatelessWidget {
         ? 'Full'
         : 'Buy \$${item.perk.price}';
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Row(
-        children: [
-          Expanded(
-            child: Container(
-              height: 46,
-              decoration: BoxDecoration(
-                color: const Color(0xFFEEDFF0),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 48,
-                    height: double.infinity,
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF390957),
-                      borderRadius: BorderRadius.horizontal(
-                        left: Radius.circular(4),
+    return MouseRegion(
+      onEnter: (_) => onTap(_resolveTooltipAnchorRect(rowKey, tooltipHostKey)),
+      child: GestureDetector(
+        onTap: () => onTap(_resolveTooltipAnchorRect(rowKey, tooltipHostKey)),
+        child: Row(
+          key: rowKey,
+          children: [
+            Expanded(
+              child: Container(
+                height: 46,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEEDFF0),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: double.infinity,
+                      decoration: const BoxDecoration(
+                        color: Color(0xFF390957),
+                        borderRadius: BorderRadius.horizontal(
+                          left: Radius.circular(4),
+                        ),
                       ),
-                    ),
-                    child: Center(
-                      child: PerkLogo(
-                        size: 24,
-                        svgAssetPath: item.perk.svgAssetPath,
-                        icon: item.perk.icon,
-                        semanticLabel: item.perk.name,
-                      ),
-                    ),
-                  ),
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
-                      child: Text(
-                        item.perk.name,
-                        style: const TextStyle(
-                          color: Colors.black,
-                          fontSize: 14,
-                          fontWeight: FontWeight.w900,
+                      child: Center(
+                        child: PerkLogo(
+                          size: 24,
+                          svgAssetPath: item.perk.svgAssetPath,
+                          icon: item.perk.icon,
+                          semanticLabel: item.perk.name,
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(width: 10),
-          GestureDetector(
-            onTap: isBuyDisabled ? null : onBuyTap,
-            child: Container(
-              width: 72,
-              height: 34,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: item.purchased
-                    ? const Color(0xFF8D8D8D)
-                    : canAfford
-                    ? (canBuyMorePerks
-                          ? const Color(0xFFF0BE49)
-                          : const Color(0xFF8D8D8D))
-                    : const Color(0xFFB57979),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                buttonText,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w900,
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text(
+                          item.perk.name,
+                          style: const TextStyle(
+                            color: Colors.black,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ),
-        ],
+            const SizedBox(width: 10),
+            GestureDetector(
+              onTap: isBuyDisabled ? null : onBuyTap,
+              child: Container(
+                width: 72,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: item.purchased
+                      ? const Color(0xFF8D8D8D)
+                      : canAfford
+                      ? (canBuyMorePerks
+                            ? const Color(0xFFF0BE49)
+                            : const Color(0xFF8D8D8D))
+                      : const Color(0xFFB57979),
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  buttonText,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1468,93 +1498,209 @@ class _ShopEmptyState extends StatelessWidget {
 class PerkStatusOverlay extends StatelessWidget {
   const PerkStatusOverlay({
     super.key,
-    required this.text,
+    required this.data,
     required this.onDismiss,
   });
 
-  final String text;
+  final HintTooltipData data;
   final VoidCallback onDismiss;
 
   @override
   Widget build(BuildContext context) {
+    const pointerSize = 12.0;
+    const gap = 10.0;
     return Positioned.fill(
-      child: Material(
-        color: const Color(0x88000000),
-        child: InkWell(
-          onTap: onDismiss,
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 24),
-              child: InkWell(
-                onTap: onDismiss,
-                borderRadius: BorderRadius.circular(18),
-                child: Container(
-                  constraints: const BoxConstraints(maxWidth: 420),
-                  padding: const EdgeInsets.fromLTRB(24, 22, 24, 18),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF0E8F2),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: const Color(0xFF390957),
-                      width: 2,
-                    ),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x33000000),
-                        blurRadius: 18,
-                        offset: Offset(0, 10),
-                      ),
-                    ],
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.auto_awesome_rounded,
-                        color: Color(0xFFBB0D64),
-                        size: 34,
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'PERK STATUS',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          color: Color(0xFF390957),
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        text,
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: Color(0xFF221726),
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          height: 1.35,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      const Text(
-                        'Tap untuk menutup',
-                        style: TextStyle(
-                          color: Color(0xFF7C6F84),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: onDismiss,
             ),
           ),
-        ),
+          IgnorePointer(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final bubbleWidth = math.min(
+                  260.0,
+                  constraints.maxWidth * 0.34,
+                );
+                final desiredHeight =
+                    58.0 +
+                    (data.text.split('\n').length * 18.0) +
+                    (data.title == null ? 0.0 : 26.0);
+                final bubbleHeight = desiredHeight.clamp(72.0, 180.0);
+                if (data.placement == HintTooltipPlacement.left) {
+                  final left = math.max(
+                    8.0,
+                    data.anchorRect.left - bubbleWidth - pointerSize - gap,
+                  );
+                  final top = (data.anchorRect.center.dy - (bubbleHeight / 2))
+                      .clamp(8.0, constraints.maxHeight - bubbleHeight - 8.0)
+                      .toDouble();
+                  final pointerTop =
+                      (data.anchorRect.center.dy - top - (pointerSize / 2))
+                          .clamp(10.0, bubbleHeight - 22.0)
+                          .toDouble();
+                  return Stack(
+                    children: [
+                      Positioned(
+                        left: left,
+                        top: top,
+                        child: _HintBubble(
+                          width: bubbleWidth,
+                          title: data.title ?? 'PERK STATUS',
+                          text: data.text,
+                          alignment: CrossAxisAlignment.start,
+                        ),
+                      ),
+                      Positioned(
+                        left: left + bubbleWidth,
+                        top: top + pointerTop,
+                        child: CustomPaint(
+                          size: const Size(pointerSize, pointerSize),
+                          painter: _SidePointerPainter(),
+                        ),
+                      ),
+                    ],
+                  );
+                }
+
+                final left = (data.anchorRect.center.dx - (bubbleWidth / 2))
+                    .clamp(8.0, constraints.maxWidth - bubbleWidth - 8.0)
+                    .toDouble();
+                final top = math.max(
+                  8.0,
+                  data.anchorRect.top - bubbleHeight - pointerSize - gap,
+                );
+                final pointerLeft =
+                    (data.anchorRect.center.dx - left - (pointerSize / 2))
+                        .clamp(12.0, bubbleWidth - 24.0)
+                        .toDouble();
+                return Stack(
+                  children: [
+                    Positioned(
+                      left: left,
+                      top: top,
+                      child: _HintBubble(
+                        width: bubbleWidth,
+                        title: data.title ?? 'PERK STATUS',
+                        text: data.text,
+                        alignment: CrossAxisAlignment.center,
+                      ),
+                    ),
+                    Positioned(
+                      left: left + pointerLeft,
+                      top: top + bubbleHeight,
+                      child: CustomPaint(
+                        size: const Size(pointerSize, pointerSize),
+                        painter: _BottomPointerPainter(),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+class _HintBubble extends StatelessWidget {
+  const _HintBubble({
+    required this.width,
+    required this.title,
+    required this.text,
+    required this.alignment,
+  });
+
+  final double width;
+  final String title;
+  final String text;
+  final CrossAxisAlignment alignment;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: width,
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFCECECE),
+        borderRadius: BorderRadius.circular(6),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x33000000),
+            blurRadius: 10,
+            offset: Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: alignment,
+        children: [
+          Text(
+            title,
+            textAlign: alignment == CrossAxisAlignment.center
+                ? TextAlign.center
+                : TextAlign.left,
+            style: const TextStyle(
+              color: Colors.black,
+              fontSize: 13,
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            text,
+            textAlign: alignment == CrossAxisAlignment.center
+                ? TextAlign.center
+                : TextAlign.left,
+            style: const TextStyle(
+              color: Color(0xFF1F1F1F),
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              height: 1.15,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SidePointerPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = const Color(0xFFCECECE);
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, size.height / 2)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(path, paint);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _BottomPointerPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final fill = Paint()..color = const Color(0xFFCECECE);
+    final path = Path()
+      ..moveTo(0, 0)
+      ..lineTo(size.width, 0)
+      ..lineTo(size.width / 2, size.height)
+      ..close();
+    canvas.drawPath(path, fill);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class SquareActionKey extends StatelessWidget {
@@ -1634,11 +1780,13 @@ class SideSlot extends StatelessWidget {
     super.key,
     required this.color,
     required this.label,
+    required this.size,
     this.onTap,
   });
 
   final Color color;
   final String label;
+  final double size;
   final VoidCallback? onTap;
 
   @override
@@ -1646,6 +1794,8 @@ class SideSlot extends StatelessWidget {
     return GestureDetector(
       onTap: label.isEmpty ? null : onTap,
       child: Container(
+        width: size,
+        height: size,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: label.isEmpty ? color.withAlpha(96) : color,
@@ -1671,6 +1821,7 @@ class PerksPanel extends StatelessWidget {
     super.key,
     required this.width,
     required this.height,
+    this.tooltipHostKey,
     required this.slotColor,
     required this.activePerks,
     required this.unlockedExtraOperators,
@@ -1680,10 +1831,11 @@ class PerksPanel extends StatelessWidget {
 
   final double width;
   final double height;
+  final GlobalKey? tooltipHostKey;
   final Color slotColor;
   final List<String> activePerks;
   final List<GameOperator> unlockedExtraOperators;
-  final ValueChanged<String> onPerkTap;
+  final void Function(String perkName, Rect anchorRect) onPerkTap;
   final ValueChanged<String> onOperatorTap;
 
   @override
@@ -1766,13 +1918,28 @@ class PerksPanel extends StatelessWidget {
                           padding: EdgeInsets.zero,
                           itemCount: activePerks.length,
                           itemBuilder: (context, index) {
-                            return GestureDetector(
-                              onTap: () => onPerkTap(activePerks[index]),
-                              child: _PerkInfoCard(
-                                perk: _perkByName(activePerks[index]),
-                                fallbackName: activePerks[index],
-                                textFontSize: perkFontSize,
-                                height: perkCardHeight,
+                            final cardKey = GlobalKey();
+                            final perk = _perkByName(activePerks[index]);
+                            final tooltipText =
+                                perk?.description ?? activePerks[index];
+                            final hostKey = tooltipHostKey ?? cardKey;
+                            return MouseRegion(
+                              onEnter: (_) => onPerkTap(
+                                tooltipText,
+                                _resolveTooltipAnchorRect(cardKey, hostKey),
+                              ),
+                              child: GestureDetector(
+                                onTap: () => onPerkTap(
+                                  tooltipText,
+                                  _resolveTooltipAnchorRect(cardKey, hostKey),
+                                ),
+                                child: _PerkInfoCard(
+                                  key: cardKey,
+                                  perk: perk,
+                                  fallbackName: activePerks[index],
+                                  textFontSize: perkFontSize,
+                                  height: perkCardHeight,
+                                ),
                               ),
                             );
                           },
@@ -1785,10 +1952,29 @@ class PerksPanel extends StatelessWidget {
               Expanded(
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final slotGap = constraints.maxHeight < 115 ? 8.0 : 10.0;
+                    final slotGap = (constraints.maxHeight < 115 ? 8.0 : 10.0)
+                        .floorToDouble();
                     final panelPadding = constraints.maxHeight < 115
                         ? 12.0
-                        : 18.0;
+                        : 11.0;
+                    final slotSize =
+                        math
+                            .min(
+                              42 * (constraints.maxWidth / 168),
+                              math.min(
+                                (constraints.maxWidth -
+                                        (panelPadding * 2) -
+                                        (slotGap * 2)) /
+                                    3,
+                                (constraints.maxHeight -
+                                        (panelPadding * 2) -
+                                        (slotGap * 2)) /
+                                    3,
+                              ),
+                            )
+                            .clamp(12.0, 48.0)
+                            .floorToDouble() -
+                        1;
 
                     return Container(
                       padding: EdgeInsets.all(panelPadding),
@@ -1800,20 +1986,24 @@ class PerksPanel extends StatelessWidget {
                           width: 1.5,
                         ),
                       ),
-                      child: Column(
-                        children: [
-                          for (int row = 0; row < 3; row++) ...[
-                            Expanded(
-                              child: Row(
-                                children: [
-                                  for (int col = 0; col < 3; col++) ...[
-                                    Expanded(
-                                      child: SideSlot(
+                      child: Center(
+                        child: SizedBox(
+                          width: (slotSize * 3) + (slotGap * 2),
+                          height: (slotSize * 3) + (slotGap * 2),
+                          child: Column(
+                            children: [
+                              for (int row = 0; row < 3; row++) ...[
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    for (int col = 0; col < 3; col++) ...[
+                                      SideSlot(
                                         color: slotColor,
                                         label: _operatorAt(
                                           unlockedExtraOperatorSymbols,
                                           row * 3 + col,
                                         ),
+                                        size: slotSize,
                                         onTap:
                                             _operatorAt(
                                               unlockedExtraOperatorSymbols,
@@ -1827,15 +2017,15 @@ class PerksPanel extends StatelessWidget {
                                                 ),
                                               ),
                                       ),
-                                    ),
-                                    if (col < 2) SizedBox(width: slotGap),
+                                      if (col < 2) SizedBox(width: slotGap),
+                                    ],
                                   ],
-                                ],
-                              ),
-                            ),
-                            if (row < 2) SizedBox(height: slotGap),
-                          ],
-                        ],
+                                ),
+                                if (row < 2) SizedBox(height: slotGap),
+                              ],
+                            ],
+                          ),
+                        ),
                       ),
                     );
                   },
@@ -1867,6 +2057,7 @@ Perk? _perkByName(String name) {
 
 class _PerkInfoCard extends StatelessWidget {
   const _PerkInfoCard({
+    super.key,
     required this.textFontSize,
     this.perk,
     this.fallbackName,
@@ -1998,6 +2189,17 @@ String formatTime(int remainingTimeSeconds, int timeLimitSeconds) {
   final minutes = remainingTimeSeconds ~/ 60;
   final seconds = remainingTimeSeconds % 60;
   return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+}
+
+Rect _resolveTooltipAnchorRect(GlobalKey itemKey, GlobalKey hostKey) {
+  final itemBox = itemKey.currentContext?.findRenderObject() as RenderBox?;
+  final hostBox = hostKey.currentContext?.findRenderObject() as RenderBox?;
+  if (itemBox == null || hostBox == null) {
+    return Rect.zero;
+  }
+
+  final topLeft = itemBox.localToGlobal(Offset.zero, ancestor: hostBox);
+  return topLeft & itemBox.size;
 }
 
 List<List<String>> buildGameplayKeys(

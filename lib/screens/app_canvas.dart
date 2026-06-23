@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../core/game/game_controller.dart';
 import '../core/game/game_status.dart';
@@ -30,7 +31,7 @@ class _AppCanvasState extends State<AppCanvas> {
   int _selectedDifficultyIndex = 1;
   int? _selectedCollectionPerkIndex;
   int? _selectedCollectionCalculatorIndex;
-  String? _activePerkText;
+  HintTooltipData? _activePerkHint;
   GameSaveData? _savedGameData;
   bool _soundOn = true;
   bool _animationOn = false;
@@ -47,15 +48,7 @@ class _AppCanvasState extends State<AppCanvas> {
 
   DifficultyOption get _selectedDifficulty =>
       difficultyOptions[_selectedDifficultyIndex];
-  CalculatorOption get _displayedPopupCalculator {
-    if (_activeTab == MenuTab.savedGame && _savedGameData != null) {
-      return calculatorOptions.firstWhere(
-        (option) => option.type == _savedGameData!.selectedCalculator,
-        orElse: () => _selectedCalculator,
-      );
-    }
-    return _selectedCalculator;
-  }
+  CalculatorOption get _displayedPopupCalculator => _selectedCalculator;
 
   bool get _showPauseMenu => _gameController.state.phase == GamePhase.paused;
 
@@ -76,7 +69,10 @@ class _AppCanvasState extends State<AppCanvas> {
   }
 
   Future<void> _refreshSavedGameData() async {
-    final saveData = await _gameController.loadSavedGameData();
+    final saveData = await _gameController.loadSavedGameData(
+      calculator: _selectedCalculator.type,
+      difficultyName: _selectedDifficulty.name,
+    );
     if (!mounted) {
       return;
     }
@@ -137,6 +133,7 @@ class _AppCanvasState extends State<AppCanvas> {
       _selectedCalculatorIndex =
           (_selectedCalculatorIndex + delta + length) % length;
     });
+    _refreshSavedGameData();
   }
 
   void _changeDifficulty(int delta) {
@@ -145,11 +142,15 @@ class _AppCanvasState extends State<AppCanvas> {
       _selectedDifficultyIndex =
           (_selectedDifficultyIndex + delta + length) % length;
     });
+    _refreshSavedGameData();
   }
 
   Future<void> _startGame() async {
     if (_activeTab == MenuTab.savedGame) {
-      final restored = await _gameController.restoreSavedGame();
+      final restored = await _gameController.restoreSavedGame(
+        calculator: _selectedCalculator.type,
+        difficultyName: _selectedDifficulty.name,
+      );
       if (!restored || !mounted) {
         return;
       }
@@ -168,12 +169,15 @@ class _AppCanvasState extends State<AppCanvas> {
           GamePhase.bossReward => AppScreen.bossReward,
           _ => AppScreen.game,
         };
-        _activePerkText = null;
+        _activePerkHint = null;
       });
       return;
     }
 
-    await _gameController.deleteSavedGame();
+    await _gameController.deleteSavedGame(
+      calculator: _selectedCalculator.type,
+      difficultyName: _selectedDifficulty.name,
+    );
     _gameController.startGame(
       difficulty: _selectedDifficulty,
       selectedCalculator: _selectedCalculator.type,
@@ -187,14 +191,14 @@ class _AppCanvasState extends State<AppCanvas> {
       _showSettingsPopup = false;
       _showCollectionsPopup = false;
       _screen = AppScreen.game;
-      _activePerkText = null;
+      _activePerkHint = null;
     });
   }
 
   void _returnToMenu() {
     setState(() {
       _screen = AppScreen.menu;
-      _activePerkText = null;
+      _activePerkHint = null;
     });
   }
 
@@ -224,6 +228,10 @@ class _AppCanvasState extends State<AppCanvas> {
     _returnToMenu();
   }
 
+  Future<void> _quitApplication() async {
+    await SystemNavigator.pop();
+  }
+
   void _openShop() {
     _gameController.continueFromRoundCompletion();
     _refreshSavedGameData();
@@ -233,7 +241,7 @@ class _AppCanvasState extends State<AppCanvas> {
         GamePhase.shop => AppScreen.shop,
         _ => AppScreen.game,
       };
-      _activePerkText = null;
+      _activePerkHint = null;
     });
   }
 
@@ -268,15 +276,20 @@ class _AppCanvasState extends State<AppCanvas> {
     });
   }
 
-  void _selectPerk(String description) {
+  void _selectPerk(String description, Rect anchorRect) {
     setState(() {
-      _activePerkText = description;
+      _activePerkHint = HintTooltipData(
+        title: 'PERK STATUS',
+        text: description,
+        anchorRect: anchorRect,
+        placement: HintTooltipPlacement.left,
+      );
     });
   }
 
   void _clearPerkOverlay() {
     setState(() {
-      _activePerkText = null;
+      _activePerkHint = null;
     });
   }
 
@@ -312,6 +325,7 @@ class _AppCanvasState extends State<AppCanvas> {
               onPlayTap: _openPopup,
               onSettingsTap: _openSettings,
               onCollectionTap: _openCollections,
+              onQuitTap: _quitApplication,
               onSelectNewGame: () {
                 setState(() {
                   _activeTab = MenuTab.newGame;
@@ -383,7 +397,7 @@ class _AppCanvasState extends State<AppCanvas> {
               calculator: _selectedCalculator,
               difficulty: _selectedDifficulty,
               gameState: _gameController.state,
-              activePerkText: _activePerkText,
+              activePerkHint: _activePerkHint,
               onReturnToMenu: _openPauseMenu,
               onClearTap: _gameController.clearInput,
               onEraseTap: _gameController.backspace,

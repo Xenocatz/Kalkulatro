@@ -11,7 +11,7 @@ class GameScreen extends StatelessWidget {
     required this.calculator,
     required this.difficulty,
     required this.gameState,
-    required this.activePerkText,
+    required this.activePerkHint,
     required this.onReturnToMenu,
     required this.onClearTap,
     required this.onEraseTap,
@@ -27,7 +27,7 @@ class GameScreen extends StatelessWidget {
   final CalculatorOption calculator;
   final DifficultyOption difficulty;
   final GameState gameState;
-  final String? activePerkText;
+  final HintTooltipData? activePerkHint;
   final VoidCallback onReturnToMenu;
   final VoidCallback onClearTap;
   final VoidCallback onEraseTap;
@@ -36,7 +36,7 @@ class GameScreen extends StatelessWidget {
   final VoidCallback onNextStageTap;
   final ValueChanged<int> onNumberTap;
   final ValueChanged<String> onOperatorTap;
-  final ValueChanged<String> onPerkTap;
+  final void Function(String perkName, Rect anchorRect) onPerkTap;
   final VoidCallback onDismissPerkOverlay;
 
   @override
@@ -52,6 +52,7 @@ class GameScreen extends StatelessWidget {
         final panelGap = width * (32 / 756);
 
         return Stack(
+          key: _tooltipHostKey,
           fit: StackFit.expand,
           children: [
             const BackgroundLayer(),
@@ -70,6 +71,7 @@ class GameScreen extends StatelessWidget {
                     maxLives: gameState.maxLives,
                     remainingTimeSeconds: gameState.remainingTimeSeconds,
                     timeLimitSeconds: gameState.timeLimitSeconds,
+                    isBossStage: gameState.isBossStage,
                     bonusObjectives: gameState.bonusObjectives,
                     activeBonusObjectives: gameState.activeBonusObjectives,
                     onMenuTap: onReturnToMenu,
@@ -91,6 +93,7 @@ class GameScreen extends StatelessWidget {
                               bonusObjectives: gameState.activeBonusObjectives,
                               completedBonusObjectiveCount:
                                   gameState.completedBonusObjectiveCount,
+                              isBossStage: gameState.isBossStage,
                               bossRequirementMessage:
                                   gameState.bossRequirementMessage,
                               onContinueTap: onNextStageTap,
@@ -122,6 +125,7 @@ class GameScreen extends StatelessWidget {
                       child: PerksPanel(
                         width: rightPanelWidth,
                         height: height * (331 / 360),
+                        tooltipHostKey: _tooltipHostKey,
                         slotColor: calculator.slotKeyColor,
                         activePerks: gameState.activePerks,
                         unlockedExtraOperators:
@@ -134,9 +138,9 @@ class GameScreen extends StatelessWidget {
                 ],
               ),
             ),
-            if (activePerkText != null)
+            if (activePerkHint != null)
               PerkStatusOverlay(
-                text: activePerkText!,
+                data: activePerkHint!,
                 onDismiss: onDismissPerkOverlay,
               ),
           ],
@@ -144,4 +148,6 @@ class GameScreen extends StatelessWidget {
       },
     );
   }
+
+  static final GlobalKey _tooltipHostKey = GlobalKey();
 }

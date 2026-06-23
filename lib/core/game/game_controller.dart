@@ -33,7 +33,7 @@ class GameController extends ChangeNotifier {
   static const int _shopRerollCost = 2;
   static const int _maxOwnedPerks = 3;
   static const double _shopSellRefundRate = 0.5;
-  static const int _bossRewardFallbackMoney = 5;
+  static const int _bossRoundBaseReward = 5;
   static const int _earlyRoundTargetMaxExclusive = 500;
   static const double _holyShieldAvoidChance = 0.3;
   static const double _luckyCalcBonusChance = 0.33;
@@ -66,6 +66,7 @@ class GameController extends ChangeNotifier {
   final Random _random;
   final GameSaveService _saveService;
   final SolvableTargetGenerator _targetGenerator;
+  String _selectedDifficultyName = 'Rookie';
 
   GameState _state = GameState.initial();
   GameConfig _config = const GameConfig(
@@ -83,6 +84,7 @@ class GameController extends ChangeNotifier {
     required DifficultyOption difficulty,
     CalculatorType selectedCalculator = CalculatorType.basic,
   }) {
+    _selectedDifficultyName = difficulty.name;
     _config = GameConfig.forDifficulty(difficulty);
     final calculatorType =
         calculatorCatalog[selectedCalculator]?.type ?? CalculatorType.basic;
@@ -149,7 +151,12 @@ class GameController extends ChangeNotifier {
       lastUnlockedOperator: null,
       debugSolution: generatedTarget.debugSolution,
     );
-    unawaited(_saveService.deleteSave());
+    unawaited(
+      _saveService.deleteSave(
+        calculator: selectedCalculator,
+        difficultyName: _selectedDifficultyName,
+      ),
+    );
     startRound();
   }
 
@@ -269,7 +276,10 @@ class GameController extends ChangeNotifier {
           );
 
     _roundTimer.stop();
-    await _saveService.saveGame(restorableState);
+    await _saveService.saveGame(
+      restorableState,
+      difficultyName: _selectedDifficultyName,
+    );
     _setState(restorableState);
   }
 
@@ -631,15 +641,15 @@ class GameController extends ChangeNotifier {
             isRoundActive: false,
           ),
         );
-        unawaited(_saveService.saveGame(_state));
+        unawaited(
+          _saveService.saveGame(
+            _state,
+            difficultyName: _selectedDifficultyName,
+          ),
+        );
         return;
       }
-      _setState(
-        _state.copyWith(
-          money: _state.money + _bossRewardFallbackMoney,
-          lastUnlockedOperator: null,
-        ),
-      );
+      _setState(_state.copyWith(lastUnlockedOperator: null));
     }
 
     openShop();
@@ -666,7 +676,9 @@ class GameController extends ChangeNotifier {
         shopRerollCountThisShop: 0,
       ),
     );
-    unawaited(_saveService.saveGame(_state));
+    unawaited(
+      _saveService.saveGame(_state, difficultyName: _selectedDifficultyName),
+    );
   }
 
   void startNextRound() {
@@ -693,7 +705,9 @@ class GameController extends ChangeNotifier {
       ),
     );
     startRound();
-    unawaited(_saveService.saveGame(_state));
+    unawaited(
+      _saveService.saveGame(_state, difficultyName: _selectedDifficultyName),
+    );
   }
 
   void skipShop() {
@@ -743,7 +757,9 @@ class GameController extends ChangeNotifier {
         clearErrorMessage: true,
       ),
     );
-    unawaited(_saveService.saveGame(_state));
+    unawaited(
+      _saveService.saveGame(_state, difficultyName: _selectedDifficultyName),
+    );
   }
 
   void rerollBossRequirements() {
@@ -841,7 +857,9 @@ class GameController extends ChangeNotifier {
     nextState = _applyPerkEffects(nextState, item.perk);
 
     _setState(nextState);
-    unawaited(_saveService.saveGame(_state));
+    unawaited(
+      _saveService.saveGame(_state, difficultyName: _selectedDifficultyName),
+    );
   }
 
   void sellOwnedPerk(String perkId) {
@@ -873,7 +891,9 @@ class GameController extends ChangeNotifier {
     nextState = _removePerkEffects(nextState, perk);
 
     _setState(nextState);
-    unawaited(_saveService.saveGame(_state));
+    unawaited(
+      _saveService.saveGame(_state, difficultyName: _selectedDifficultyName),
+    );
   }
 
   void loseLife({
@@ -974,20 +994,44 @@ class GameController extends ChangeNotifier {
   @visibleForTesting
   bool get isTimerRunningForTest => _roundTimer.isRunning;
 
-  Future<GameSaveData?> loadSavedGameData() {
-    return _saveService.loadGame();
+  Future<GameSaveData?> loadSavedGameData({
+    required CalculatorType calculator,
+    required String difficultyName,
+  }) {
+    return _saveService.loadGame(
+      calculator: calculator,
+      difficultyName: difficultyName,
+    );
   }
 
-  Future<bool> hasSavedGame() {
-    return _saveService.hasSave();
+  Future<bool> hasSavedGame({
+    required CalculatorType calculator,
+    required String difficultyName,
+  }) {
+    return _saveService.hasSave(
+      calculator: calculator,
+      difficultyName: difficultyName,
+    );
   }
 
-  Future<void> deleteSavedGame() {
-    return _saveService.deleteSave();
+  Future<void> deleteSavedGame({
+    required CalculatorType calculator,
+    required String difficultyName,
+  }) {
+    return _saveService.deleteSave(
+      calculator: calculator,
+      difficultyName: difficultyName,
+    );
   }
 
-  Future<bool> restoreSavedGame() async {
-    final saveData = await _saveService.loadGame();
+  Future<bool> restoreSavedGame({
+    required CalculatorType calculator,
+    required String difficultyName,
+  }) async {
+    final saveData = await _saveService.loadGame(
+      calculator: calculator,
+      difficultyName: difficultyName,
+    );
     if (saveData == null) {
       return false;
     }
@@ -1153,6 +1197,7 @@ class GameController extends ChangeNotifier {
 
   void _restoreFromSaveData(GameSaveData saveData) {
     _roundTimer.stop();
+    _selectedDifficultyName = saveData.selectedDifficultyName;
     final ownedPerks = perkCatalog
         .where((perk) => saveData.ownedPerkIds.contains(perk.id))
         .toList(growable: false);
@@ -1264,6 +1309,17 @@ class GameController extends ChangeNotifier {
     required int totalObjectiveCount,
     required int luckyBonus,
   }) {
+    if (_state.isBossStage) {
+      return const RoundReward(
+        baseReward: _bossRoundBaseReward,
+        timeBonus: 0,
+        stageBonus: 0,
+        bonusObjectiveReward: 0,
+        calculatorBonusReward: 0,
+        multiplier: 1,
+      );
+    }
+
     const baseReward = 3;
     final timeBonus = remainingTimeSeconds ~/ 15;
     final stageBonus = currentStage ~/ 5;
@@ -1569,7 +1625,10 @@ class GameController extends ChangeNotifier {
           final disabledTag = objective.id == disabledObjectiveId
               ? '\nDisabled by Rule Breaker'
               : '';
-          return '${objective.title}\n${objective.description}$disabledTag\n+\$${objective.rewardMoney}';
+          final rewardLine = _state.isBossStage
+              ? ''
+              : '\n+\$${objective.rewardMoney}';
+          return '${objective.title}\n${objective.description}$disabledTag$rewardLine';
         })
         .toList(growable: false);
   }

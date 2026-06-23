@@ -474,7 +474,7 @@ void main() {
       controller.continueFromRoundCompletion();
 
       expect(controller.state.phase, GamePhase.shop);
-      expect(controller.state.money, moneyAfterRound + 5);
+      expect(controller.state.money, moneyAfterRound);
       controller.dispose();
     },
   );
@@ -1627,7 +1627,10 @@ void main() {
     controller.submitEquation();
     controller.continueFromRoundCompletion();
 
-    final restored = await controller.restoreSavedGame();
+    final restored = await controller.restoreSavedGame(
+      calculator: controller.state.selectedCalculator,
+      difficultyName: difficultyOptions[1].name,
+    );
 
     expect(restored, isTrue);
     expect(controller.state.phase, GamePhase.shop);
@@ -1646,10 +1649,18 @@ void main() {
     controller.startGame(difficulty: difficultyOptions[1]);
     controller.tickTimerForTest(5);
     final remainingBeforeSave = controller.state.remainingTimeSeconds;
-    await controller.loadSavedGameData();
-    await GameSaveService(store: store).saveGame(controller.state);
+    await controller.loadSavedGameData(
+      calculator: controller.state.selectedCalculator,
+      difficultyName: difficultyOptions[1].name,
+    );
+    await GameSaveService(
+      store: store,
+    ).saveGame(controller.state, difficultyName: difficultyOptions[1].name);
 
-    final restored = await controller.restoreSavedGame();
+    final restored = await controller.restoreSavedGame(
+      calculator: controller.state.selectedCalculator,
+      difficultyName: difficultyOptions[1].name,
+    );
 
     expect(restored, isTrue);
     expect(controller.state.phase, GamePhase.playing);
@@ -1843,7 +1854,10 @@ class TrackingGameSaveService extends GameSaveService {
   GameState? lastSavedState;
 
   @override
-  Future<void> saveGame(GameState state) async {
+  Future<void> saveGame(
+    GameState state, {
+    required String difficultyName,
+  }) async {
     saveCallCount += 1;
     lastSavedState = state;
   }

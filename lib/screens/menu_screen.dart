@@ -25,6 +25,7 @@ class MenuScreen extends StatelessWidget {
     required this.onPlayTap,
     required this.onSettingsTap,
     required this.onCollectionTap,
+    required this.onQuitTap,
     required this.onSelectNewGame,
     required this.onSelectSavedGame,
     required this.onSelectCollectionPerksTab,
@@ -62,6 +63,7 @@ class MenuScreen extends StatelessWidget {
   final VoidCallback onPlayTap;
   final VoidCallback onSettingsTap;
   final VoidCallback onCollectionTap;
+  final VoidCallback onQuitTap;
   final VoidCallback onSelectNewGame;
   final VoidCallback onSelectSavedGame;
   final VoidCallback onSelectCollectionPerksTab;
@@ -134,6 +136,7 @@ class MenuScreen extends StatelessWidget {
                 onPlayTap: onPlayTap,
                 onSettingsTap: onSettingsTap,
                 onCollectionTap: onCollectionTap,
+                onQuitTap: onQuitTap,
               ),
             ),
             if (showGamePopup) ...[
