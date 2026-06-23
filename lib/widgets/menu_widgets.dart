@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../core/game/calculator_profile.dart';
@@ -24,6 +26,8 @@ class MenuPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final gap = width * 0.018;
+    final largeButtonHeight = height * (64 / 80);
+    final smallButtonHeight = height * (48 / 80);
 
     return Container(
       padding: EdgeInsets.all(width * 0.016),
@@ -43,7 +47,7 @@ class MenuPanel extends StatelessWidget {
             flex: 23,
             child: MenuButton(
               label: 'PLAY',
-              height: height,
+              height: largeButtonHeight,
               color: const Color(0xFF58A9E7),
               onTap: onPlayTap,
             ),
@@ -53,20 +57,21 @@ class MenuPanel extends StatelessWidget {
             flex: 18,
             child: MenuButton(
               label: 'SETTINGS',
-              height: 82,
+              height: smallButtonHeight,
               color: Color(0xFFF3DE4E),
               textColor: Colors.white,
-              fontSizeFactor: 0.23,
+              fontSizeFactor: 0.37,
               onTap: onSettingsTap,
             ),
           ),
           SizedBox(width: gap),
-          const Expanded(
+          Expanded(
             flex: 18,
             child: MenuButton(
               label: 'QUIT',
-              height: 82,
+              height: smallButtonHeight,
               color: Color(0xFFEB5651),
+              fontSizeFactor: 0.37,
             ),
           ),
           SizedBox(width: gap),
@@ -74,8 +79,9 @@ class MenuPanel extends StatelessWidget {
             flex: 23,
             child: MenuButton(
               label: 'COLLECTION',
-              height: 96,
+              height: largeButtonHeight,
               color: Color(0xFF75C9AA),
+              fontSizeFactor: 0.30,
               onTap: onCollectionTap,
             ),
           ),
@@ -983,22 +989,35 @@ class GamePopup extends StatelessWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        final popupWidth = constraints.maxWidth * 0.57;
-        final popupHeight = constraints.maxHeight * 0.74;
-        final arrowWidth = popupWidth * 0.045;
-        final topCardHeight = popupHeight * 0.32;
-        final difficultyHeight = popupHeight * 0.12;
-        final tabHeight = popupHeight * 0.085;
-        final actionButtonHeight = popupHeight * 0.085;
-        final verticalPadding = popupHeight * 0.04;
-        final sectionGap = popupHeight * 0.03;
+        final popupWidth = constraints.maxWidth * (440 / 756);
+        final popupHeight = constraints.maxHeight * (294 / 360);
+        final scaleX = popupWidth / 440;
+        final scaleY = popupHeight / 294;
+        final topPadding = 20 * scaleY;
+        final bottomPadding = 16 * scaleY;
+        final availableContentHeight =
+            popupHeight - topPadding - bottomPadding - 6;
+        final contentScaleY = math.min(scaleY, availableContentHeight / 250);
+        final arrowWidth = 20 * scaleX;
+        final topCardHeight = 106 * contentScaleY;
+        final difficultyHeight = 48 * contentScaleY;
+        final tabHeight = 24 * contentScaleY;
+        final actionButtonHeight = 24 * contentScaleY;
+        final sectionGap = 16 * contentScaleY;
+        final tabWidth = 100 * scaleX;
+        final actionWidth = 100 * scaleX;
+        final horizontalPadding = 28 * scaleX;
+        final buttonGap = 24 * scaleX;
+        final narrowGap = 8 * scaleX;
 
         return Container(
           width: popupWidth,
           height: popupHeight,
-          padding: EdgeInsets.symmetric(
-            horizontal: popupWidth * 0.06,
-            vertical: verticalPadding,
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
+            topPadding,
+            horizontalPadding,
+            bottomPadding,
           ),
           decoration: BoxDecoration(
             color: const Color(0xFF2B2D33),
@@ -1008,8 +1027,10 @@ class GamePopup extends StatelessWidget {
           child: Column(
             children: [
               Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Expanded(
+                  SizedBox(
+                    width: tabWidth,
                     child: PopupTab(
                       label: 'New Game',
                       selected: isNewGame,
@@ -1017,8 +1038,9 @@ class GamePopup extends StatelessWidget {
                       height: tabHeight,
                     ),
                   ),
-                  SizedBox(width: popupWidth * 0.05),
-                  Expanded(
+                  SizedBox(width: buttonGap),
+                  SizedBox(
+                    width: tabWidth,
                     child: PopupTab(
                       label: 'Saved Game',
                       selected: !isNewGame,
@@ -1036,7 +1058,7 @@ class GamePopup extends StatelessWidget {
                     height: topCardHeight,
                     onTap: onPreviousCalculator,
                   ),
-                  SizedBox(width: popupWidth * 0.02),
+                  SizedBox(width: narrowGap),
                   Expanded(
                     child: CalculatorCard(
                       calculator: calculator,
@@ -1045,7 +1067,7 @@ class GamePopup extends StatelessWidget {
                       savedGameData: savedGameData,
                     ),
                   ),
-                  SizedBox(width: popupWidth * 0.02),
+                  SizedBox(width: narrowGap),
                   ArrowButton(
                     width: arrowWidth,
                     height: topCardHeight,
@@ -1062,7 +1084,7 @@ class GamePopup extends StatelessWidget {
                     height: difficultyHeight,
                     onTap: onPreviousDifficulty,
                   ),
-                  SizedBox(width: popupWidth * 0.02),
+                  SizedBox(width: narrowGap),
                   Expanded(
                     child: DifficultyCard(
                       difficulty: difficulty,
@@ -1070,7 +1092,7 @@ class GamePopup extends StatelessWidget {
                       disabled: !isNewGame,
                     ),
                   ),
-                  SizedBox(width: popupWidth * 0.02),
+                  SizedBox(width: narrowGap),
                   ArrowButton(
                     width: arrowWidth,
                     height: difficultyHeight,
@@ -1081,8 +1103,10 @@ class GamePopup extends StatelessWidget {
               ),
               SizedBox(height: sectionGap),
               Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Expanded(
+                  SizedBox(
+                    width: actionWidth,
                     child: ActionButton(
                       label: 'PLAY',
                       color: const Color(0xFF73C6A5),
@@ -1092,8 +1116,9 @@ class GamePopup extends StatelessWidget {
                           : null,
                     ),
                   ),
-                  SizedBox(width: popupWidth * 0.06),
-                  Expanded(
+                  SizedBox(width: buttonGap),
+                  SizedBox(
+                    width: actionWidth,
                     child: ActionButton(
                       label: 'BACK',
                       color: const Color(0xFFEB5651),
@@ -1144,7 +1169,7 @@ class PopupTab extends StatelessWidget {
               label,
               style: TextStyle(
                 color: const Color(0xFF1A1B1E),
-                fontSize: height * 0.4,
+                fontSize: height * 0.5,
                 fontWeight: FontWeight.w800,
               ),
             ),
@@ -1178,7 +1203,12 @@ class ArrowButton extends StatelessWidget {
         height: height,
         decoration: BoxDecoration(
           color: const Color(0xFFD0E4F4),
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.only(
+            topLeft: Radius.circular(reverse ? 1 : 5),
+            bottomLeft: Radius.circular(reverse ? 1 : 5),
+            topRight: Radius.circular(reverse ? 5 : 1),
+            bottomRight: Radius.circular(reverse ? 5 : 1),
+          ),
         ),
         child: Center(
           child: Icon(
@@ -1221,7 +1251,7 @@ class CalculatorCard extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            flex: 4,
+            flex: 3,
             child: Center(
               child: Image.asset(
                 calculator.assetPath,
@@ -1232,7 +1262,7 @@ class CalculatorCard extends StatelessWidget {
           ),
           SizedBox(width: height * 0.12),
           Expanded(
-            flex: 5,
+            flex: 6,
             child: Container(
               height: double.infinity,
               decoration: BoxDecoration(
@@ -1315,7 +1345,7 @@ class CalculatorCard extends StatelessWidget {
                                   textAlign: TextAlign.center,
                                   style: const TextStyle(
                                     color: Color(0xFF2A2B2F),
-                                    fontSize: 12,
+                                    fontSize: 10,
                                     fontWeight: FontWeight.w700,
                                     height: 1.2,
                                   ),
@@ -1397,7 +1427,7 @@ class DifficultyCard extends StatelessWidget {
                     difficulty.name,
                     style: const TextStyle(
                       color: Colors.black,
-                      fontSize: 16,
+                      fontSize: 12,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -1416,19 +1446,19 @@ class DifficultyCard extends StatelessWidget {
               ),
               alignment: Alignment.center,
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 child: Text(
                   difficulty.description,
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: textColor,
-                    fontSize: 12,
+                    fontSize: 8,
                     fontWeight: FontWeight.w800,
                     fontStyle:
                         difficulty.name == 'Pro' || difficulty.name == 'Expert'
                         ? FontStyle.italic
                         : FontStyle.normal,
-                    height: 1.15,
+                    height: 1.1,
                   ),
                 ),
               ),
@@ -1463,7 +1493,7 @@ class ActionButton extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: color,
-          borderRadius: BorderRadius.circular(4),
+          borderRadius: BorderRadius.circular(3),
         ),
         child: FittedBox(
           fit: BoxFit.scaleDown,
@@ -1473,7 +1503,7 @@ class ActionButton extends StatelessWidget {
               label,
               style: TextStyle(
                 color: Colors.white,
-                fontSize: height * 0.46,
+                fontSize: height * 0.5,
                 fontWeight: FontWeight.w900,
                 shadows: const [
                   Shadow(

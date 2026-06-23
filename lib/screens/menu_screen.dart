@@ -89,8 +89,8 @@ class MenuScreen extends StatelessWidget {
         final width = constraints.maxWidth;
         final height = constraints.maxHeight;
         final titleSize = width * 0.053;
-        final buttonHeight = height * 0.16;
-        final panelWidth = width * 0.68;
+        final panelWidth = width * (516 / 756);
+        final panelHeight = height * (80 / 360);
 
         return Stack(
           fit: StackFit.expand,
@@ -130,7 +130,7 @@ class MenuScreen extends StatelessWidget {
               bottom: height * 0.085,
               child: MenuPanel(
                 width: panelWidth,
-                height: buttonHeight,
+                height: panelHeight,
                 onPlayTap: onPlayTap,
                 onSettingsTap: onSettingsTap,
                 onCollectionTap: onCollectionTap,

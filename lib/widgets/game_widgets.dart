@@ -423,131 +423,161 @@ class GameplayCenterPanel extends StatelessWidget {
         ? onSubmitTap
         : onRetryTap;
 
-    return Column(
-      children: [
-        const SizedBox(height: 10),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: const Color(0xFF2F2F34),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFFB5B5B5), width: 1.5),
-          ),
-          child: Container(
-            height: 54,
-            padding: const EdgeInsets.symmetric(horizontal: 18),
-            alignment: Alignment.centerLeft,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Text(
-              expression.isEmpty ? 'Build your equation' : expression,
-              style: const TextStyle(
-                color: Colors.black,
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ),
-        if (errorMessage != null) ...[
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              errorMessage!,
-              style: const TextStyle(
-                color: Color(0xFFFFB9B9),
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ],
-        const SizedBox(height: 12),
-        Row(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scale = (constraints.maxWidth / 266).clamp(0.85, 1.6);
+        final displayOuterHeight = 70 * scale;
+        final displayInnerHeight = 42 * scale;
+        final actionHeight = 36 * scale;
+        final actionIconSize = 24 * scale;
+        final keyGap = 7 * scale;
+        final keypadHeight = 168 * scale;
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SquareActionKey(
-              color: const Color(0xFFF1D73F),
-              icon: Icons.refresh_rounded,
-              onTap: onRefreshTap,
-            ),
-            const SizedBox(width: 10),
-            SquareActionKey(
-              color: const Color(0xFFEA5550),
-              icon: Icons.backspace_outlined,
-              onTap: onEraseTap,
-            ),
-            const SizedBox(width: 18),
-            Expanded(
-              child: GestureDetector(
-                onTap: actionTap,
-                child: Container(
-                  height: 50,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: actionColor,
-                    borderRadius: BorderRadius.circular(5),
-                  ),
+            Container(
+              height: displayOuterHeight,
+              padding: EdgeInsets.all(14 * scale),
+              decoration: BoxDecoration(
+                color: const Color(0xFF222228),
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: const Color(0xFFDBDBDB)),
+              ),
+              child: Container(
+                height: displayInnerHeight,
+                padding: EdgeInsets.symmetric(horizontal: 12 * scale),
+                alignment: Alignment.centerLeft,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAEAEA),
+                  borderRadius: BorderRadius.circular(2),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
                   child: Text(
-                    actionLabel,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w900,
-                      letterSpacing: 1,
-                      shadows: [
-                        Shadow(
-                          color: Color(0x33000000),
-                          blurRadius: 0,
-                          offset: Offset(2, 2),
-                        ),
-                      ],
+                    expression.isEmpty ? 'Build your equation' : expression,
+                    style: TextStyle(
+                      color: Colors.black,
+                      fontSize: 22 * scale,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 2 * scale,
                     ),
                   ),
                 ),
               ),
             ),
-          ],
-        ),
-        const SizedBox(height: 14),
-        Expanded(
-          child: Container(
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: const Color(0xFF2F2F34),
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: const Color(0xFFB5B5B5), width: 1.5),
-            ),
-            child: Column(
+            if (errorMessage != null) ...[
+              SizedBox(height: 8 * scale),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  errorMessage!,
+                  style: TextStyle(
+                    color: const Color(0xFFFFB9B9),
+                    fontSize: 11 * scale,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+            SizedBox(height: 14 * scale),
+            Row(
               children: [
-                for (int r = 0; r < keys.length; r++) ...[
-                  Expanded(
-                    child: Row(
-                      children: [
-                        for (int c = 0; c < keys[r].length; c++) ...[
-                          Expanded(
-                            child: CalcKey(
-                              label: keys[r][c],
-                              color: resolveKeyColor(keys[r][c], calculator),
-                              foregroundColor: resolveKeyTextColor(keys[r][c]),
-                              onTap: () => onKeySelected(keys[r][c]),
+                SquareActionKey(
+                  color: const Color(0xFFFBF158),
+                  icon: Icons.refresh_rounded,
+                  onTap: onRefreshTap,
+                  width: 48 * scale,
+                  height: actionHeight,
+                  iconSize: actionIconSize,
+                ),
+                SizedBox(width: keyGap),
+                SquareActionKey(
+                  color: const Color(0xFFEA5550),
+                  icon: Icons.backspace_outlined,
+                  onTap: onEraseTap,
+                  width: 48 * scale,
+                  height: actionHeight,
+                  iconSize: actionIconSize,
+                ),
+                SizedBox(width: 20 * scale),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: actionTap,
+                    child: Container(
+                      height: actionHeight,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: actionColor,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        actionLabel,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16 * scale,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.6 * scale,
+                          shadows: const [
+                            Shadow(
+                              color: Color(0x33000000),
+                              blurRadius: 0,
+                              offset: Offset(0, 2),
                             ),
-                          ),
-                          if (c < keys[r].length - 1) const SizedBox(width: 10),
-                        ],
-                      ],
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                  if (r < keys.length - 1) const SizedBox(height: 10),
-                ],
+                ),
               ],
             ),
-          ),
-        ),
-      ],
+            SizedBox(height: 14 * scale),
+            SizedBox(
+              height: keypadHeight,
+              child: Container(
+                padding: EdgeInsets.all(14 * scale),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF222228),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: const Color(0xFFDBDBDB)),
+                ),
+                child: Column(
+                  children: [
+                    for (int r = 0; r < keys.length; r++) ...[
+                      Expanded(
+                        child: Row(
+                          children: [
+                            for (int c = 0; c < keys[r].length; c++) ...[
+                              Expanded(
+                                child: CalcKey(
+                                  label: keys[r][c],
+                                  color: resolveKeyColor(
+                                    keys[r][c],
+                                    calculator,
+                                  ),
+                                  foregroundColor: resolveKeyTextColor(
+                                    keys[r][c],
+                                  ),
+                                  onTap: () => onKeySelected(keys[r][c]),
+                                ),
+                              ),
+                              if (c < keys[r].length - 1)
+                                SizedBox(width: keyGap),
+                            ],
+                          ],
+                        ),
+                      ),
+                      if (r < keys.length - 1) SizedBox(height: keyGap),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -1356,24 +1386,30 @@ class SquareActionKey extends StatelessWidget {
     required this.color,
     required this.icon,
     required this.onTap,
+    required this.width,
+    required this.height,
+    required this.iconSize,
   });
 
   final Color color;
   final IconData icon;
   final VoidCallback onTap;
+  final double width;
+  final double height;
+  final double iconSize;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        width: 60,
-        height: 50,
+        width: width,
+        height: height,
         decoration: BoxDecoration(
           color: color,
-          borderRadius: BorderRadius.circular(5),
+          borderRadius: BorderRadius.circular(4),
         ),
-        child: Icon(icon, color: Colors.white, size: 30),
+        child: Icon(icon, color: Colors.white, size: iconSize),
       ),
     );
   }
@@ -1400,7 +1436,7 @@ class CalcKey extends StatelessWidget {
       child: Container(
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: color,
+          color: label.isEmpty ? color.withAlpha(153) : color,
           borderRadius: BorderRadius.circular(5),
         ),
         child: Text(
@@ -1435,7 +1471,7 @@ class SideSlot extends StatelessWidget {
       child: Container(
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: color,
+          color: label.isEmpty ? color.withAlpha(96) : color,
           borderRadius: BorderRadius.circular(5),
         ),
         child: label.isEmpty
@@ -1557,7 +1593,8 @@ class PerksPanel extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 16),
-          Expanded(
+          SizedBox(
+            height: width,
             child: Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
@@ -1566,50 +1603,41 @@ class PerksPanel extends StatelessWidget {
                 border: Border.all(color: const Color(0xFFB5B5B5), width: 1.5),
               ),
               child: Column(
-                children: unlockedExtraOperators.isEmpty
-                    ? [
-                        Expanded(
-                          child: _EmptySectionCard(
-                            height: height,
-                            message: 'No extra operators\nunlocked yet',
-                          ),
-                        ),
-                      ]
-                    : [
-                        for (int row = 0; row < 3; row++) ...[
-                          Expanded(
-                            child: Row(
-                              children: [
-                                for (int col = 0; col < 3; col++) ...[
-                                  Expanded(
-                                    child: SideSlot(
-                                      color: slotColor,
-                                      label: _operatorAt(
-                                        unlockedExtraOperators,
-                                        row * 3 + col,
+                children: [
+                  for (int row = 0; row < 3; row++) ...[
+                    Expanded(
+                      child: Row(
+                        children: [
+                          for (int col = 0; col < 3; col++) ...[
+                            Expanded(
+                              child: SideSlot(
+                                color: slotColor,
+                                label: _operatorAt(
+                                  unlockedExtraOperators,
+                                  row * 3 + col,
+                                ),
+                                onTap:
+                                    _operatorAt(
+                                      unlockedExtraOperators,
+                                      row * 3 + col,
+                                    ).isEmpty
+                                    ? null
+                                    : () => onOperatorTap(
+                                        _operatorAt(
+                                          unlockedExtraOperators,
+                                          row * 3 + col,
+                                        ),
                                       ),
-                                      onTap:
-                                          _operatorAt(
-                                            unlockedExtraOperators,
-                                            row * 3 + col,
-                                          ).isEmpty
-                                          ? null
-                                          : () => onOperatorTap(
-                                              _operatorAt(
-                                                unlockedExtraOperators,
-                                                row * 3 + col,
-                                              ),
-                                            ),
-                                    ),
-                                  ),
-                                  if (col < 2) const SizedBox(width: 10),
-                                ],
-                              ],
+                              ),
                             ),
-                          ),
-                          if (row < 2) const SizedBox(height: 10),
+                            if (col < 2) const SizedBox(width: 10),
+                          ],
                         ],
-                      ],
+                      ),
+                    ),
+                    if (row < 2) const SizedBox(height: 10),
+                  ],
+                ],
               ),
             ),
           ),

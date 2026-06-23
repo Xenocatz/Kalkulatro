@@ -53,18 +53,23 @@ class _ShopScreenState extends State<ShopScreen> {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final height = constraints.maxHeight;
+        final horizontalInset = width * (32 / 756);
+        final sidebarWidth = width * (188 / 756);
+        final centerWidth = width * (272 / 756);
+        final rightPanelWidth = width * (168 / 756);
+        final panelGap = width * (32 / 756);
 
         return Stack(
           fit: StackFit.expand,
           children: [
             const BackgroundLayer(),
             Padding(
-              padding: EdgeInsets.fromLTRB(width * 0.01, 0, width * 0.012, 0),
+              padding: EdgeInsets.symmetric(horizontal: horizontalInset),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   GameSidebar(
-                    width: width * 0.255,
+                    width: sidebarWidth,
                     height: height,
                     difficulty: widget.difficulty,
                     stage: widget.gameState.currentStage,
@@ -79,13 +84,11 @@ class _ShopScreenState extends State<ShopScreen> {
                     onMenuTap: widget.onReturnToMenu,
                     money: widget.gameState.money,
                   ),
-                  SizedBox(width: width * 0.015),
-                  Expanded(
+                  SizedBox(width: panelGap),
+                  SizedBox(
+                    width: centerWidth,
                     child: Padding(
-                      padding: EdgeInsets.only(
-                        top: height * 0.045,
-                        bottom: height * 0.035,
-                      ),
+                      padding: EdgeInsets.only(top: height * (68 / 360)),
                       child: ShopCenterPanel(
                         money: widget.gameState.money,
                         rerollCost: widget.gameState.shopRerollCost,
@@ -102,15 +105,12 @@ class _ShopScreenState extends State<ShopScreen> {
                       ),
                     ),
                   ),
-                  SizedBox(width: width * 0.015),
-                  Padding(
-                    padding: EdgeInsets.only(
-                      top: height * 0.006,
-                      bottom: height * 0.035,
-                    ),
+                  SizedBox(width: panelGap),
+                  SizedBox(
+                    width: rightPanelWidth,
                     child: ShopOwnedPerksPanel(
-                      width: width * 0.235,
-                      height: height * 0.8,
+                      width: rightPanelWidth,
+                      height: height * (151 / 360),
                       perks: widget.gameState.ownedPerks
                           .map((perk) => perk.name)
                           .toList(growable: false),

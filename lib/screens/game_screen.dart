@@ -45,18 +45,23 @@ class GameScreen extends StatelessWidget {
       builder: (context, constraints) {
         final width = constraints.maxWidth;
         final height = constraints.maxHeight;
+        final horizontalInset = width * (32 / 756);
+        final sidebarWidth = width * (188 / 756);
+        final centerWidth = width * (266 / 756);
+        final rightPanelWidth = width * (168 / 756);
+        final panelGap = width * (32 / 756);
 
         return Stack(
           fit: StackFit.expand,
           children: [
             const BackgroundLayer(),
             Padding(
-              padding: EdgeInsets.fromLTRB(width * 0.01, 0, width * 0.012, 0),
+              padding: EdgeInsets.symmetric(horizontal: horizontalInset),
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   GameSidebar(
-                    width: width * 0.255,
+                    width: sidebarWidth,
                     height: height,
                     difficulty: difficulty,
                     stage: gameState.currentStage,
@@ -70,13 +75,11 @@ class GameScreen extends StatelessWidget {
                     onMenuTap: onReturnToMenu,
                     money: gameState.money,
                   ),
-                  SizedBox(width: width * 0.015),
-                  Expanded(
+                  SizedBox(width: panelGap),
+                  SizedBox(
+                    width: centerWidth,
                     child: Padding(
-                      padding: EdgeInsets.only(
-                        top: height * 0.045,
-                        bottom: height * 0.035,
-                      ),
+                      padding: EdgeInsets.only(top: height * (31 / 360)),
                       child: gameState.isWin
                           ? RoundCompletePanel(
                               stage: gameState.lastClearedStage,
@@ -111,20 +114,21 @@ class GameScreen extends StatelessWidget {
                             ),
                     ),
                   ),
-                  SizedBox(width: width * 0.015),
-                  Padding(
-                    padding: EdgeInsets.only(
-                      top: height * 0.006,
-                      bottom: height * 0.035,
-                    ),
-                    child: PerksPanel(
-                      width: width * 0.235,
-                      height: height * 0.8,
-                      slotColor: calculator.slotKeyColor,
-                      activePerks: gameState.activePerks,
-                      unlockedExtraOperators: gameState.unlockedExtraOperators,
-                      onPerkTap: onPerkTap,
-                      onOperatorTap: onOperatorTap,
+                  SizedBox(width: panelGap),
+                  SizedBox(
+                    width: rightPanelWidth,
+                    child: Padding(
+                      padding: EdgeInsets.only(top: height * (0 / 360)),
+                      child: PerksPanel(
+                        width: rightPanelWidth,
+                        height: height * (331 / 360),
+                        slotColor: calculator.slotKeyColor,
+                        activePerks: gameState.activePerks,
+                        unlockedExtraOperators:
+                            gameState.unlockedExtraOperators,
+                        onPerkTap: onPerkTap,
+                        onOperatorTap: onOperatorTap,
+                      ),
                     ),
                   ),
                 ],
