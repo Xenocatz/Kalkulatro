@@ -74,7 +74,7 @@ class GameSaveService {
       firstShopRerollUsed: state.firstShopRerollUsed,
       target: state.target,
       availableNumbers: state.availableNumbers,
-      availableOperators: state.availableOperators,
+      availableOperators: state.availableOperatorSymbols,
       activeBonusObjectives: state.activeBonusObjectives
           .map(BonusObjectiveSaveData.fromBonusObjective)
           .toList(growable: false),
@@ -93,7 +93,7 @@ class GameSaveService {
       extraTimeLimitBonus: state.extraTimeLimitBonus,
       twoDigitUsesPerRound: state.twoDigitUsesPerRound,
       remainingTwoDigitUsesThisRound: state.remainingTwoDigitUsesThisRound,
-      unlockedExtraOperators: state.unlockedExtraOperators,
+      unlockedExtraOperatorIds: state.unlockedExtraOperatorIds,
     );
     await _store.write(saveKey, jsonEncode(saveData.toJson()));
   }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../core/config/perk_catalog.dart';
 import '../core/game/bonus_objective.dart';
+import '../core/game/game_operator.dart';
 import '../core/game/perk.dart';
 import '../core/game/round_reward.dart';
 import '../models/game_models.dart';
@@ -40,6 +42,8 @@ class GameSidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final showsLives = difficulty.name != 'Pacifist';
+
     return Container(
       width: width,
       padding: EdgeInsets.fromLTRB(
@@ -55,6 +59,7 @@ class GameSidebar extends StatelessWidget {
           Row(
             children: [
               GestureDetector(
+                key: const Key('game_menu_button'),
                 onTap: onMenuTap,
                 child: Container(
                   width: width * 0.13,
@@ -81,23 +86,25 @@ class GameSidebar extends StatelessWidget {
             ],
           ),
           SizedBox(height: height * 0.03),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: List.generate(maxLives, (index) {
-              final isActive = index < remainingLives;
-              return Padding(
-                padding: EdgeInsets.symmetric(horizontal: width * 0.03),
-                child: Icon(
-                  isActive ? Icons.favorite : Icons.heart_broken,
-                  color: isActive
-                      ? const Color(0xFFDD1E73)
-                      : const Color(0xFF452359),
-                  size: width * (isActive ? 0.13 : 0.12),
-                ),
-              );
-            }),
-          ),
-          SizedBox(height: height * 0.025),
+          if (showsLives) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(maxLives, (index) {
+                final isActive = index < remainingLives;
+                return Padding(
+                  padding: EdgeInsets.symmetric(horizontal: width * 0.03),
+                  child: Icon(
+                    isActive ? Icons.favorite : Icons.heart_broken,
+                    color: isActive
+                        ? const Color(0xFFDD1E73)
+                        : const Color(0xFF452359),
+                    size: width * (isActive ? 0.13 : 0.12),
+                  ),
+                );
+              }),
+            ),
+            SizedBox(height: height * 0.025),
+          ],
           InfoTile(
             icon: Icons.gps_fixed_rounded,
             value: '$target',
@@ -168,6 +175,124 @@ class GameSidebar extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class PauseMenuOverlay extends StatelessWidget {
+  const PauseMenuOverlay({
+    super.key,
+    required this.onResumeTap,
+    required this.onSaveAndQuitTap,
+    required this.onQuitWithoutSavingTap,
+  });
+
+  final VoidCallback onResumeTap;
+  final VoidCallback onSaveAndQuitTap;
+  final VoidCallback onQuitWithoutSavingTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned.fill(
+      child: ColoredBox(
+        color: const Color(0xB3000000),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 300),
+            child: Container(
+              margin: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: const Color(0xFF5D5770),
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x33000000),
+                    blurRadius: 18,
+                    offset: Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Padding(
+                    padding: EdgeInsets.only(top: 2),
+                    child: Text(
+                      'PAUSED',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  _PauseMenuButton(
+                    label: 'Resume',
+                    color: const Color(0xFF74C7A7),
+                    onTap: onResumeTap,
+                  ),
+                  const SizedBox(height: 14),
+                  _PauseMenuButton(
+                    label: 'Save & Quit',
+                    color: const Color(0xFFC7D9E5),
+                    textColor: const Color(0xFF2B3745),
+                    onTap: onSaveAndQuitTap,
+                  ),
+                  const SizedBox(height: 14),
+                  _PauseMenuButton(
+                    label: 'Quit Without Saving',
+                    color: const Color(0xFFF7E95C),
+                    textColor: const Color(0xFF33095D),
+                    onTap: onQuitWithoutSavingTap,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PauseMenuButton extends StatelessWidget {
+  const _PauseMenuButton({
+    required this.label,
+    required this.color,
+    required this.onTap,
+    this.textColor = Colors.white,
+  });
+
+  final String label;
+  final Color color;
+  final Color textColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        decoration: BoxDecoration(
+          color: color,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: textColor,
+            fontSize: 16,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
       ),
     );
   }
@@ -303,61 +428,68 @@ class ObjectiveList extends StatelessWidget {
       );
     }
 
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: List.generate(bonusObjectives.length, (index) {
-        final objective = bonusObjectives[index];
-        final activeObjective = index < activeBonusObjectives.length
-            ? activeBonusObjectives[index]
-            : null;
-        return Padding(
-          padding: EdgeInsets.only(bottom: height * 0.008),
-          child: Row(
-            children: [
-              Expanded(
-                child: Container(
-                  height: height * 0.075,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFA4A4A4),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    objective,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: height * 0.022,
-                      fontWeight: FontWeight.w800,
-                      height: 1,
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: List.generate(bonusObjectives.length, (index) {
+          final objective = bonusObjectives[index];
+          final activeObjective = index < activeBonusObjectives.length
+              ? activeBonusObjectives[index]
+              : null;
+          return Padding(
+            padding: EdgeInsets.only(bottom: height * 0.008),
+            child: IntrinsicHeight(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      constraints: BoxConstraints(minHeight: height * 0.068),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFA4A4A4),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      alignment: Alignment.centerLeft,
+                      child: Text(
+                        objective,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: height * 0.02,
+                          fontWeight: FontWeight.w800,
+                          height: 1.1,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-              SizedBox(width: width * 0.025),
-              Container(
-                width: width * 0.18,
-                height: height * 0.075,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF8D8D8D),
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                alignment: Alignment.center,
-                child: Text(
-                  activeObjective == null
-                      ? ''
-                      : '+\$${activeObjective.rewardMoney}',
-                  style: TextStyle(
-                    color: const Color(0xFFF7E95F),
-                    fontSize: height * 0.025,
-                    fontWeight: FontWeight.w900,
+                  SizedBox(width: width * 0.025),
+                  Container(
+                    width: width * 0.18,
+                    constraints: BoxConstraints(minHeight: height * 0.068),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF8D8D8D),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      activeObjective == null
+                          ? ''
+                          : '+\$${activeObjective.rewardMoney}',
+                      style: TextStyle(
+                        color: const Color(0xFFF7E95F),
+                        fontSize: height * 0.025,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
-            ],
-          ),
-        );
-      }),
+            ),
+          );
+        }),
+      ),
     );
   }
 }
@@ -385,7 +517,7 @@ class GameplayCenterPanel extends StatelessWidget {
   final CalculatorOption calculator;
   final String expression;
   final List<int> availableNumbers;
-  final List<String> availableOperators;
+  final List<GameOperator> availableOperators;
   final String? errorMessage;
   final bool isRoundSuccess;
   final bool isRoundActive;
@@ -400,7 +532,10 @@ class GameplayCenterPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final keys = buildGameplayKeys(availableNumbers, availableOperators);
+    final keys = buildGameplayKeys(
+      availableNumbers,
+      availableOperators.map((operator) => operator.symbol).toList(),
+    );
     final actionLabel = isRoundSuccess
         ? 'NEXT STAGE'
         : isGameOver
@@ -891,6 +1026,7 @@ class ShopCenterPanel extends StatelessWidget {
     required this.money,
     required this.rerollCost,
     required this.offers,
+    required this.ownedPerkCount,
     required this.selectedOffer,
     required this.onOfferTap,
     required this.onRerollTap,
@@ -901,6 +1037,7 @@ class ShopCenterPanel extends StatelessWidget {
   final int money;
   final int rerollCost;
   final List<ShopItem> offers;
+  final int ownedPerkCount;
   final ShopItem? selectedOffer;
   final ValueChanged<ShopItem> onOfferTap;
   final VoidCallback onRerollTap;
@@ -959,6 +1096,15 @@ class ShopCenterPanel extends StatelessWidget {
                                 fontWeight: FontWeight.w900,
                               ),
                             ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Perks: $ownedPerkCount/3',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
                             const SizedBox(height: 12),
                             SizedBox(
                               height: 42,
@@ -994,6 +1140,7 @@ class ShopCenterPanel extends StatelessWidget {
                                 _ShopOfferRow(
                                   item: offer,
                                   canAfford: money >= offer.perk.price,
+                                  canBuyMorePerks: ownedPerkCount < 3,
                                   onTap: () => onOfferTap(offer),
                                   onBuyTap: () => onBuyTap(offer.id),
                                 ),
@@ -1013,28 +1160,38 @@ class ShopCenterPanel extends StatelessWidget {
                                             : const Color(0xFF74C7A6),
                                         borderRadius: BorderRadius.circular(8),
                                       ),
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment.center,
-                                        children: [
-                                          const Text(
-                                            'Reroll',
-                                            style: TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 14,
-                                              fontWeight: FontWeight.w900,
+                                      child: Center(
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                          ),
+                                          child: FittedBox(
+                                            fit: BoxFit.scaleDown,
+                                            child: Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment.center,
+                                              children: [
+                                                const Text(
+                                                  'Reroll',
+                                                  style: TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.w900,
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 12),
+                                                Text(
+                                                  '\$$rerollCost',
+                                                  style: const TextStyle(
+                                                    color: Color(0xFFFFED48),
+                                                    fontSize: 16,
+                                                    fontWeight: FontWeight.w900,
+                                                  ),
+                                                ),
+                                              ],
                                             ),
                                           ),
-                                          SizedBox(width: 12),
-                                          Text(
-                                            '\$$rerollCost',
-                                            style: const TextStyle(
-                                              color: Color(0xFFFFED48),
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.w900,
-                                            ),
-                                          ),
-                                        ],
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -1082,17 +1239,26 @@ class _ShopOfferRow extends StatelessWidget {
   const _ShopOfferRow({
     required this.item,
     required this.canAfford,
+    required this.canBuyMorePerks,
     required this.onTap,
     required this.onBuyTap,
   });
 
   final ShopItem item;
   final bool canAfford;
+  final bool canBuyMorePerks;
   final VoidCallback onTap;
   final VoidCallback onBuyTap;
 
   @override
   Widget build(BuildContext context) {
+    final isBuyDisabled = item.purchased || !canAfford || !canBuyMorePerks;
+    final buttonText = item.purchased
+        ? 'Owned'
+        : !canBuyMorePerks
+        ? 'Full'
+        : 'Buy \$${item.perk.price}';
+
     return GestureDetector(
       onTap: onTap,
       child: Row(
@@ -1143,7 +1309,7 @@ class _ShopOfferRow extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           GestureDetector(
-            onTap: item.purchased ? null : onBuyTap,
+            onTap: isBuyDisabled ? null : onBuyTap,
             child: Container(
               width: 72,
               height: 34,
@@ -1152,12 +1318,14 @@ class _ShopOfferRow extends StatelessWidget {
                 color: item.purchased
                     ? const Color(0xFF8D8D8D)
                     : canAfford
-                    ? const Color(0xFFF0BE49)
+                    ? (canBuyMorePerks
+                          ? const Color(0xFFF0BE49)
+                          : const Color(0xFF8D8D8D))
                     : const Color(0xFFB57979),
                 borderRadius: BorderRadius.circular(4),
               ),
               child: Text(
-                item.purchased ? 'Owned' : 'Buy \$${item.perk.price}',
+                buttonText,
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 13,
@@ -1178,36 +1346,41 @@ class ShopOwnedPerksPanel extends StatelessWidget {
     required this.width,
     required this.height,
     required this.perks,
+    required this.onSellTap,
   });
 
   final double width;
   final double height;
-  final List<String> perks;
+  final List<Perk> perks;
+  final ValueChanged<String> onSellTap;
 
   @override
   Widget build(BuildContext context) {
+    final perkHeaderHeight = height * 0.135;
+
     return SizedBox(
       width: width,
       child: Column(
         children: [
           Container(
             width: double.infinity,
-            height: height * 0.135,
+            height: perkHeaderHeight,
             alignment: Alignment.center,
             decoration: const BoxDecoration(
               color: Color(0xFFBB0D64),
               borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
             ),
             child: Text(
-              'PERKS',
+              'PERKS ${perks.length}/3',
               style: TextStyle(
                 color: Colors.white,
-                fontSize: width * 0.105,
+                fontSize: width * 0.09,
                 fontWeight: FontWeight.w900,
               ),
             ),
           ),
           Container(
+            constraints: BoxConstraints(maxHeight: height),
             padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
             decoration: BoxDecoration(
               color: const Color(0x66565A88),
@@ -1216,43 +1389,47 @@ class ShopOwnedPerksPanel extends StatelessWidget {
                 bottom: Radius.circular(8),
               ),
             ),
-            child: Column(
-              children: perks.isEmpty
-                  ? [
-                      _EmptySectionCard(
-                        height: height,
-                        message: 'No owned perks\nfor this run',
-                      ),
-                    ]
-                  : perks
-                        .map(
-                          (perk) => Padding(
-                            padding: const EdgeInsets.only(bottom: 9),
-                            child: Container(
-                              height: height * 0.115,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFF0E8F2),
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                              alignment: Alignment.center,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                ),
-                                child: Text(
-                                  perk,
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: Colors.black,
-                                    fontSize: width * 0.05,
-                                    fontWeight: FontWeight.w900,
+            child: SingleChildScrollView(
+              child: Column(
+                children: perks.isEmpty
+                    ? [
+                        _EmptySectionCard(
+                          height: height,
+                          message: 'No owned perks\nfor this run',
+                        ),
+                      ]
+                    : perks
+                          .map(
+                            (perk) => Padding(
+                              padding: const EdgeInsets.only(bottom: 9),
+                              child: _PerkInfoCard(
+                                perk: perk,
+                                textFontSize: width * 0.046,
+                                trailing: GestureDetector(
+                                  onTap: () => onSellTap(perk.id),
+                                  child: Container(
+                                    width: 48,
+                                    height: 28,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFD91C74),
+                                      borderRadius: BorderRadius.circular(4),
+                                    ),
+                                    child: const Text(
+                                      'Sell',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        )
-                        .toList(),
+                          )
+                          .toList(),
+              ),
             ),
           ),
         ],
@@ -1505,143 +1682,168 @@ class PerksPanel extends StatelessWidget {
   final double height;
   final Color slotColor;
   final List<String> activePerks;
-  final List<String> unlockedExtraOperators;
+  final List<GameOperator> unlockedExtraOperators;
   final ValueChanged<String> onPerkTap;
   final ValueChanged<String> onOperatorTap;
 
   @override
   Widget build(BuildContext context) {
+    final unlockedExtraOperatorSymbols = unlockedExtraOperators
+        .map((operator) => operator.symbol)
+        .toList(growable: false);
+
     return SizedBox(
       width: width,
-      child: Column(
-        children: [
-          Container(
-            width: double.infinity,
-            height: height * 0.135,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(
-              color: Color(0xFFBB0D64),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
-            ),
-            child: Text(
-              'PERKS',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: width * 0.105,
-                fontWeight: FontWeight.w900,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final headerHeight = constraints.maxHeight * 0.118;
+          final perkSectionGap = constraints.maxHeight < 330 ? 8.0 : 10.0;
+          final perkBodyVerticalPadding = constraints.maxHeight < 330
+              ? 16.0
+              : 20.0;
+          final perkBodyHorizontalPadding = constraints.maxHeight < 330
+              ? 8.0
+              : 10.0;
+          final perkCardGap = activePerks.length >= 3 ? 4.0 : 6.0;
+          final perkSectionHeight = (constraints.maxHeight * 0.33).clamp(
+            118.0,
+            156.0,
+          );
+          final listHeight = perkSectionHeight - perkBodyVerticalPadding;
+          final visibleCardCount = activePerks.isEmpty
+              ? 1
+              : (activePerks.length < 3 ? activePerks.length : 3);
+          final perkCardHeight =
+              ((listHeight - (perkCardGap * (visibleCardCount - 1))) /
+                      visibleCardCount)
+                  .clamp(28.0, 38.0);
+          final perkFontSize = (perkCardHeight * 0.28).clamp(10.0, 13.0);
+
+          return Column(
+            children: [
+              Container(
+                width: double.infinity,
+                height: headerHeight,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  color: Color(0xFFBB0D64),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(8)),
+                ),
+                child: Text(
+                  'PERKS',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: width * 0.105,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
               ),
-            ),
-          ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
-            decoration: BoxDecoration(
-              color: const Color(0x66565A88),
-              border: Border.all(color: const Color(0xFF3D285B), width: 1.2),
-              borderRadius: const BorderRadius.vertical(
-                bottom: Radius.circular(8),
-              ),
-            ),
-            child: Column(
-              children: activePerks.isEmpty
-                  ? [
-                      _EmptySectionCard(
-                        height: height,
-                        message: 'No active perks\nin this run',
-                      ),
-                    ]
-                  : activePerks
-                        .map(
-                          (perk) => Padding(
-                            padding: const EdgeInsets.only(bottom: 9),
-                            child: GestureDetector(
-                              onTap: () => onPerkTap(perk),
-                              child: Container(
-                                height: height * 0.115,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFF0E8F2),
-                                  borderRadius: BorderRadius.circular(5),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      color: Color(0x18000000),
-                                      blurRadius: 4,
-                                      offset: Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                child: Center(
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                    ),
-                                    child: Text(
-                                      perk,
-                                      textAlign: TextAlign.center,
-                                      maxLines: 2,
-                                      style: TextStyle(
-                                        color: const Color(0xFF221726),
-                                        fontSize: width * 0.05,
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
+              SizedBox(
+                height: perkSectionHeight,
+                child: Container(
+                  padding: EdgeInsets.fromLTRB(
+                    perkBodyHorizontalPadding,
+                    10,
+                    perkBodyHorizontalPadding,
+                    perkBodyVerticalPadding - 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0x66565A88),
+                    border: Border.all(
+                      color: const Color(0xFF3D285B),
+                      width: 1.2,
+                    ),
+                    borderRadius: const BorderRadius.vertical(
+                      bottom: Radius.circular(8),
+                    ),
+                  ),
+                  child: activePerks.isEmpty
+                      ? _EmptySectionCard(
+                          height: height,
+                          message: 'No active perks\nin this run',
                         )
-                        .toList(),
-            ),
-          ),
-          const SizedBox(height: 16),
-          SizedBox(
-            height: width,
-            child: Container(
-              padding: const EdgeInsets.all(18),
-              decoration: BoxDecoration(
-                color: const Color(0xFF2F2F34),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFB5B5B5), width: 1.5),
+                      : ListView.separated(
+                          padding: EdgeInsets.zero,
+                          itemCount: activePerks.length,
+                          itemBuilder: (context, index) {
+                            return GestureDetector(
+                              onTap: () => onPerkTap(activePerks[index]),
+                              child: _PerkInfoCard(
+                                perk: _perkByName(activePerks[index]),
+                                fallbackName: activePerks[index],
+                                textFontSize: perkFontSize,
+                                height: perkCardHeight,
+                              ),
+                            );
+                          },
+                          separatorBuilder: (_, _) =>
+                              SizedBox(height: perkCardGap),
+                        ),
+                ),
               ),
-              child: Column(
-                children: [
-                  for (int row = 0; row < 3; row++) ...[
-                    Expanded(
-                      child: Row(
+              SizedBox(height: perkSectionGap),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final slotGap = constraints.maxHeight < 115 ? 8.0 : 10.0;
+                    final panelPadding = constraints.maxHeight < 115
+                        ? 12.0
+                        : 18.0;
+
+                    return Container(
+                      padding: EdgeInsets.all(panelPadding),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2F2F34),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: const Color(0xFFB5B5B5),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Column(
                         children: [
-                          for (int col = 0; col < 3; col++) ...[
+                          for (int row = 0; row < 3; row++) ...[
                             Expanded(
-                              child: SideSlot(
-                                color: slotColor,
-                                label: _operatorAt(
-                                  unlockedExtraOperators,
-                                  row * 3 + col,
-                                ),
-                                onTap:
-                                    _operatorAt(
-                                      unlockedExtraOperators,
-                                      row * 3 + col,
-                                    ).isEmpty
-                                    ? null
-                                    : () => onOperatorTap(
-                                        _operatorAt(
-                                          unlockedExtraOperators,
+                              child: Row(
+                                children: [
+                                  for (int col = 0; col < 3; col++) ...[
+                                    Expanded(
+                                      child: SideSlot(
+                                        color: slotColor,
+                                        label: _operatorAt(
+                                          unlockedExtraOperatorSymbols,
                                           row * 3 + col,
                                         ),
+                                        onTap:
+                                            _operatorAt(
+                                              unlockedExtraOperatorSymbols,
+                                              row * 3 + col,
+                                            ).isEmpty
+                                            ? null
+                                            : () => onOperatorTap(
+                                                _operatorAt(
+                                                  unlockedExtraOperatorSymbols,
+                                                  row * 3 + col,
+                                                ),
+                                              ),
                                       ),
+                                    ),
+                                    if (col < 2) SizedBox(width: slotGap),
+                                  ],
+                                ],
                               ),
                             ),
-                            if (col < 2) const SizedBox(width: 10),
+                            if (row < 2) SizedBox(height: slotGap),
                           ],
                         ],
                       ),
-                    ),
-                    if (row < 2) const SizedBox(height: 10),
-                  ],
-                ],
+                    );
+                  },
+                ),
               ),
-            ),
-          ),
-        ],
+            ],
+          );
+        },
       ),
     );
   }
@@ -1651,6 +1853,110 @@ class PerksPanel extends StatelessWidget {
       return '';
     }
     return toDisplayOperator(operators[index]);
+  }
+}
+
+Perk? _perkByName(String name) {
+  for (final perk in perkCatalog) {
+    if (perk.name == name) {
+      return perk;
+    }
+  }
+  return null;
+}
+
+class _PerkInfoCard extends StatelessWidget {
+  const _PerkInfoCard({
+    required this.textFontSize,
+    this.perk,
+    this.fallbackName,
+    this.height,
+    this.trailing,
+  });
+
+  final Perk? perk;
+  final String? fallbackName;
+  final double textFontSize;
+  final double? height;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final effectiveHeight = height ?? 44.0;
+    final label = perk?.name ?? fallbackName ?? '';
+
+    return Container(
+      height: effectiveHeight,
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0E8F2),
+        borderRadius: BorderRadius.circular(5),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x18000000),
+            blurRadius: 4,
+            offset: Offset(0, 2),
+          ),
+        ],
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final iconSize = (effectiveHeight * 0.56).clamp(16.0, 24.0);
+          final iconBoxWidth = (effectiveHeight * 1.15)
+              .clamp(32.0, 44.0)
+              .clamp(0.0, constraints.maxWidth * 0.36);
+          final horizontalPadding = constraints.maxWidth < 90 ? 4.0 : 8.0;
+
+          return Row(
+            children: [
+              Container(
+                width: iconBoxWidth,
+                height: double.infinity,
+                decoration: const BoxDecoration(
+                  color: Color(0xFF390957),
+                  borderRadius: BorderRadius.horizontal(
+                    left: Radius.circular(5),
+                  ),
+                ),
+                child: Center(
+                  child: perk == null
+                      ? const SizedBox.shrink()
+                      : PerkLogo(
+                          size: iconSize,
+                          svgAssetPath: perk!.svgAssetPath,
+                          icon: perk!.icon,
+                          semanticLabel: perk!.name,
+                        ),
+                ),
+              ),
+              Expanded(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: const Color(0xFF221726),
+                      fontSize: textFontSize,
+                      fontWeight: FontWeight.w900,
+                      height: 1.05,
+                    ),
+                  ),
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: 6),
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: trailing!,
+                ),
+              ],
+            ],
+          );
+        },
+      ),
+    );
   }
 }
 
@@ -1741,7 +2047,7 @@ String _valueAt(List<String> values, int index) {
 }
 
 Color resolveKeyColor(String label, CalculatorOption calculator) {
-  const operationLabels = {'+', '-', 'X', '÷'};
+  const operationLabels = {'+', '-', 'X', '÷', '^', '%', '!', '√'};
   if (operationLabels.contains(label)) {
     return calculator.operationKeyColor;
   }
@@ -1752,6 +2058,6 @@ Color resolveKeyColor(String label, CalculatorOption calculator) {
 }
 
 Color resolveKeyTextColor(String label) {
-  const whiteLabels = {'+', '-', 'X', '÷', '^', '√'};
+  const whiteLabels = {'+', '-', 'X', '÷', '^', '√', '%', '!'};
   return whiteLabels.contains(label) ? Colors.white : const Color(0xFF2E2E2E);
 }

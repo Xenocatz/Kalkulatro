@@ -1,10 +1,10 @@
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kalkulatro2/core/game/solvable_target_generator.dart';
-import 'package:kalkulatro2/core/math/equation_evaluator.dart';
-import 'package:kalkulatro2/core/math/equation_token.dart';
-import 'package:kalkulatro2/core/math/equation_validator.dart';
+import 'package:kalkulatro/core/game/solvable_target_generator.dart';
+import 'package:kalkulatro/core/math/equation_evaluator.dart';
+import 'package:kalkulatro/core/math/equation_token.dart';
+import 'package:kalkulatro/core/math/equation_validator.dart';
 
 void main() {
   final generator = SolvableTargetGenerator(random: Random(7));
@@ -148,5 +148,26 @@ void main() {
     final result = evaluator.evaluate(reparsedTokens);
 
     expect(result, generated.target.toDouble());
+  });
+
+  test('target generator only uses modulo when it is available', () {
+    final withoutModulo = generator.generate(
+      availableNumbers: const [1, 2, 3, 4, 5, 6, 7, 8, 9, 0],
+      availableOperators: const ['+', '-', '*', '/', '^'],
+      minTarget: 101,
+    );
+    final withModulo = generator.generate(
+      availableNumbers: const [1, 2, 3, 4, 5, 6, 7, 8, 9, 0],
+      availableOperators: const ['+', '-', '*', '/', '^', '%'],
+      minTarget: 101,
+    );
+
+    expect(withoutModulo.operatorsUsed.contains('%'), isFalse);
+    expect(
+      withModulo.operatorsUsed.every(
+        (operator) => const ['+', '-', '*', '/', '^', '%'].contains(operator),
+      ),
+      isTrue,
+    );
   });
 }

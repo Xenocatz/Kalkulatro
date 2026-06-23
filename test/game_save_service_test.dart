@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kalkulatro2/core/game/bonus_objective.dart';
-import 'package:kalkulatro2/core/game/calculator_profile.dart';
-import 'package:kalkulatro2/core/game/game_state.dart';
-import 'package:kalkulatro2/core/game/game_status.dart';
-import 'package:kalkulatro2/core/game/perk.dart';
-import 'package:kalkulatro2/core/save/game_save_data.dart';
-import 'package:kalkulatro2/core/save/game_save_service.dart';
+import 'package:kalkulatro/core/game/bonus_objective.dart';
+import 'package:kalkulatro/core/game/calculator_profile.dart';
+import 'package:kalkulatro/core/game/game_state.dart';
+import 'package:kalkulatro/core/game/game_status.dart';
+import 'package:kalkulatro/core/game/perk.dart';
+import 'package:kalkulatro/core/save/game_save_data.dart';
+import 'package:kalkulatro/core/save/game_save_service.dart';
 
 void main() {
   test('GameSaveData toJson/fromJson preserves important fields', () {
@@ -52,7 +52,7 @@ void main() {
       extraTimeLimitBonus: 10,
       twoDigitUsesPerRound: 1,
       remainingTwoDigitUsesThisRound: 1,
-      unlockedExtraOperators: const ['%'],
+      unlockedExtraOperatorIds: const ['modulo'],
     );
 
     final restored = GameSaveData.fromJson(data.toJson());
@@ -102,6 +102,8 @@ void main() {
       remainingTimeSeconds: 39,
       timeLimitSeconds: 70,
       phase: GamePhase.playing,
+      unlockedExtraOperators: const ['modulo'],
+      availableOperators: const ['+', '-', '*', '/', '^', '%'],
     );
 
     await service.saveGame(state);
@@ -113,6 +115,7 @@ void main() {
     expect(save.currentLives, 2);
     expect(save.selectedCalculator, CalculatorType.rose);
     expect(save.ownedPerkIds, ['holy_shield']);
+    expect(save.unlockedExtraOperatorIds, ['modulo']);
   });
 
   test('deleteSave removes persisted save', () async {

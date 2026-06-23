@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kalkulatro2/core/math/equation_evaluator.dart';
-import 'package:kalkulatro2/core/math/equation_token.dart';
+import 'package:kalkulatro/core/math/equation_evaluator.dart';
+import 'package:kalkulatro/core/math/equation_token.dart';
 
 void main() {
   const evaluator = EquationEvaluator();
@@ -36,5 +36,15 @@ void main() {
       ]),
       throwsA(isA<EquationEvaluationException>()),
     );
+  });
+
+  test('evaluator supports modulo operator', () {
+    final result = evaluator.evaluate(const [
+      EquationToken.number('10'),
+      EquationToken.operator('%'),
+      EquationToken.number('3'),
+    ]);
+
+    expect(result, 1);
   });
 }

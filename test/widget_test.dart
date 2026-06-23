@@ -1,19 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:kalkulatro2/core/game/bonus_objective.dart';
-import 'package:kalkulatro2/core/game/calculator_profile.dart';
-import 'package:kalkulatro2/core/game/game_state.dart';
-import 'package:kalkulatro2/core/game/perk.dart';
-import 'package:kalkulatro2/core/game/game_status.dart';
-import 'package:kalkulatro2/core/game/round_reward.dart';
-import 'package:kalkulatro2/core/save/game_save_data.dart';
-import 'package:kalkulatro2/data/game_data.dart';
-import 'package:kalkulatro2/main.dart';
-import 'package:kalkulatro2/models/game_models.dart';
-import 'package:kalkulatro2/screens/game_screen.dart';
-import 'package:kalkulatro2/screens/shop_screen.dart';
-import 'package:kalkulatro2/widgets/menu_widgets.dart';
+import 'package:kalkulatro/core/game/bonus_objective.dart';
+import 'package:kalkulatro/core/game/calculator_profile.dart';
+import 'package:kalkulatro/core/game/game_state.dart';
+import 'package:kalkulatro/core/game/perk.dart';
+import 'package:kalkulatro/core/game/game_status.dart';
+import 'package:kalkulatro/core/game/round_reward.dart';
+import 'package:kalkulatro/core/save/game_save_data.dart';
+import 'package:kalkulatro/data/game_data.dart';
+import 'package:kalkulatro/main.dart';
+import 'package:kalkulatro/models/game_models.dart';
+import 'package:kalkulatro/screens/game_screen.dart';
+import 'package:kalkulatro/screens/shop_screen.dart';
+import 'package:kalkulatro/widgets/game_widgets.dart';
+import 'package:kalkulatro/widgets/menu_widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void _noop() {}
@@ -229,6 +230,27 @@ void main() {
     expect(find.text('Build your equation'), findsOneWidget);
   });
 
+  testWidgets(
+    'menu button opens pause menu instead of navigating to main menu',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(const KalkulatroApp());
+
+      await tester.tap(find.text('PLAY').first);
+      await tester.pump();
+      await tester.tap(find.text('PLAY').last);
+      await tester.pump();
+
+      await tester.tap(find.byKey(const Key('game_menu_button')));
+      await tester.pump();
+
+      expect(find.text('PAUSED'), findsOneWidget);
+      expect(find.text('Resume'), findsOneWidget);
+      expect(find.text('Save & Quit'), findsOneWidget);
+      expect(find.text('Quit Without Saving'), findsOneWidget);
+      expect(find.text('KALKULATRO'), findsNothing);
+    },
+  );
+
   testWidgets('bonus objective shows money reward instead of live badge', (
     WidgetTester tester,
   ) async {
@@ -321,6 +343,80 @@ void main() {
     );
     expect(find.text('+\$3'), findsOneWidget);
     expect(find.text('LIVE'), findsNothing);
+  });
+
+  testWidgets('pacifist gameplay sidebar hides heart icons', (
+    WidgetTester tester,
+  ) async {
+    final playingState = GameState.initial().copyWith(
+      phase: GamePhase.playing,
+      gameStatus: GameStatus.playing,
+      isRoundActive: true,
+      remainingLives: 999,
+      maxLives: 999,
+      timeLimitSeconds: 0,
+      remainingTimeSeconds: 0,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(
+          calculator: calculatorOptions.first,
+          difficulty: difficultyOptions.first,
+          gameState: playingState,
+          activePerkText: null,
+          onReturnToMenu: () {},
+          onClearTap: () {},
+          onEraseTap: () {},
+          onSubmitTap: () {},
+          onRetryTap: () {},
+          onNextStageTap: () {},
+          onNumberTap: (_) {},
+          onOperatorTap: (_) {},
+          onPerkTap: (_) {},
+          onDismissPerkOverlay: () {},
+        ),
+      ),
+    );
+
+    expect(find.byIcon(Icons.favorite), findsNothing);
+    expect(find.byIcon(Icons.heart_broken), findsNothing);
+  });
+
+  testWidgets('non-pacifist gameplay sidebar still shows heart icons', (
+    WidgetTester tester,
+  ) async {
+    final playingState = GameState.initial().copyWith(
+      phase: GamePhase.playing,
+      gameStatus: GameStatus.playing,
+      isRoundActive: true,
+      remainingLives: 2,
+      maxLives: 3,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(
+          calculator: calculatorOptions.first,
+          difficulty: difficultyOptions[1],
+          gameState: playingState,
+          activePerkText: null,
+          onReturnToMenu: () {},
+          onClearTap: () {},
+          onEraseTap: () {},
+          onSubmitTap: () {},
+          onRetryTap: () {},
+          onNextStageTap: () {},
+          onNumberTap: (_) {},
+          onOperatorTap: (_) {},
+          onPerkTap: (_) {},
+          onDismissPerkOverlay: () {},
+        ),
+      ),
+    );
+
+    expect(find.byIcon(Icons.favorite), findsNWidgets(2));
+    expect(find.byIcon(Icons.heart_broken), findsOneWidget);
   });
 
   testWidgets('round complete panel appears after correct answer', (
@@ -620,6 +716,7 @@ void main() {
           gameState: successState,
           onReturnToMenu: () {},
           onBuyItemTap: (_) {},
+          onSellOwnedPerkTap: (_) {},
           onRerollTap: () {},
           onNextRoundTap: () {},
         ),
@@ -716,6 +813,7 @@ void main() {
           gameState: successState,
           onReturnToMenu: () {},
           onBuyItemTap: (_) {},
+          onSellOwnedPerkTap: (_) {},
           onRerollTap: () {
             rerollTapped = true;
           },
@@ -860,6 +958,7 @@ void main() {
           gameState: shopState,
           onReturnToMenu: () {},
           onBuyItemTap: (_) {},
+          onSellOwnedPerkTap: (_) {},
           onRerollTap: () {},
           onNextRoundTap: () {},
         ),
@@ -869,6 +968,42 @@ void main() {
     expect(find.text('SHOP'), findsOneWidget);
     expect(find.text('Money: \$9'), findsOneWidget);
     expect(find.text('\$9'), findsOneWidget);
+    expect(find.bySemanticsLabel('Rule Breaker'), findsAtLeastNWidgets(1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('game screen perk list fits shorter portrait layout', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              width: 92,
+              height: 300,
+              child: PerksPanel(
+                width: 92,
+                height: 300,
+                slotColor: calculatorOptions.first.slotKeyColor,
+                activePerks: const [
+                  'Healing Hands',
+                  'Double Jeopardy',
+                  'Rule Breaker',
+                ],
+                unlockedExtraOperators: const [],
+                onPerkTap: (_) {},
+                onOperatorTap: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('Healing Hands'), findsOneWidget);
+    expect(find.text('Double Jeopardy'), findsOneWidget);
+    expect(find.text('Rule Breaker'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

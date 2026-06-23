@@ -19,6 +19,7 @@ class EquationEvaluator {
     '-': 1,
     '*': 2,
     '/': 2,
+    '%': 2,
     '^': 3,
   };
 
@@ -102,6 +103,19 @@ class EquationEvaluator {
             );
           }
           stack.add(left / right);
+        case '%':
+          if (right == 0) {
+            throw const EquationEvaluationException(
+              'Modulo by zero is not allowed.',
+            );
+          }
+          final result = left % right;
+          if (!result.isFinite || result.isNaN) {
+            throw const EquationEvaluationException(
+              'Equation result is invalid.',
+            );
+          }
+          stack.add(result);
         case '^':
           final result = math.pow(left, right).toDouble();
           if (!result.isFinite) {

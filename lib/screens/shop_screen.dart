@@ -14,6 +14,7 @@ class ShopScreen extends StatefulWidget {
     required this.gameState,
     required this.onReturnToMenu,
     required this.onBuyItemTap,
+    required this.onSellOwnedPerkTap,
     required this.onRerollTap,
     required this.onNextRoundTap,
   });
@@ -23,6 +24,7 @@ class ShopScreen extends StatefulWidget {
   final GameState gameState;
   final VoidCallback onReturnToMenu;
   final ValueChanged<String> onBuyItemTap;
+  final ValueChanged<String> onSellOwnedPerkTap;
   final VoidCallback onRerollTap;
   final VoidCallback onNextRoundTap;
 
@@ -93,6 +95,7 @@ class _ShopScreenState extends State<ShopScreen> {
                         money: widget.gameState.money,
                         rerollCost: widget.gameState.shopRerollCost,
                         offers: widget.gameState.shopInventory,
+                        ownedPerkCount: widget.gameState.ownedPerks.length,
                         selectedOffer: _selectedOffer,
                         onOfferTap: (offer) {
                           setState(() {
@@ -110,10 +113,9 @@ class _ShopScreenState extends State<ShopScreen> {
                     width: rightPanelWidth,
                     child: ShopOwnedPerksPanel(
                       width: rightPanelWidth,
-                      height: height * (151 / 360),
-                      perks: widget.gameState.ownedPerks
-                          .map((perk) => perk.name)
-                          .toList(growable: false),
+                      height: height * (240 / 360),
+                      perks: widget.gameState.ownedPerks,
+                      onSellTap: widget.onSellOwnedPerkTap,
                     ),
                   ),
                 ],

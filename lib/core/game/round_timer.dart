@@ -51,10 +51,6 @@ class RoundTimer {
 
   void tickForTest([int ticks = 1]) {
     for (var index = 0; index < ticks; index++) {
-      if (!isRunning && _remainingSeconds > 0) {
-        _tick();
-        continue;
-      }
       if (isRunning) {
         _tick();
       }

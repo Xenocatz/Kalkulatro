@@ -103,7 +103,7 @@ class SolvableTargetGenerator {
       final right = index + 1 < tokens.length ? tokens[index + 1] : null;
       final left = index > 0 ? tokens[index - 1] : null;
 
-      if (token.value == '/' && right?.value == '0') {
+      if ((token.value == '/' || token.value == '%') && right?.value == '0') {
         return false;
       }
 

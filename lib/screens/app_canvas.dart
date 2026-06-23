@@ -5,6 +5,8 @@ import '../core/game/game_status.dart';
 import '../core/save/game_save_data.dart';
 import '../data/game_data.dart';
 import '../models/game_models.dart';
+import '../widgets/game_widgets.dart';
+import 'boss_reward_screen.dart';
 import 'game_screen.dart';
 import 'menu_screen.dart';
 import 'shop_screen.dart';
@@ -54,6 +56,8 @@ class _AppCanvasState extends State<AppCanvas> {
     }
     return _selectedCalculator;
   }
+
+  bool get _showPauseMenu => _gameController.state.phase == GamePhase.paused;
 
   PerkOption? get _selectedCollectionPerk =>
       _selectedCollectionPerkIndex == null
@@ -159,9 +163,11 @@ class _AppCanvasState extends State<AppCanvas> {
         _showGamePopup = false;
         _showSettingsPopup = false;
         _showCollectionsPopup = false;
-        _screen = _gameController.state.phase == GamePhase.shop
-            ? AppScreen.shop
-            : AppScreen.game;
+        _screen = switch (_gameController.state.phase) {
+          GamePhase.shop => AppScreen.shop,
+          GamePhase.bossReward => AppScreen.bossReward,
+          _ => AppScreen.game,
+        };
         _activePerkText = null;
       });
       return;
@@ -192,11 +198,41 @@ class _AppCanvasState extends State<AppCanvas> {
     });
   }
 
+  void _openPauseMenu() {
+    _gameController.openPauseMenu();
+  }
+
+  void _resumeGame() {
+    _gameController.resumeGame();
+  }
+
+  Future<void> _saveAndQuit() async {
+    await _gameController.saveAndQuit();
+    await _refreshSavedGameData();
+    if (!mounted) {
+      return;
+    }
+    _returnToMenu();
+  }
+
+  Future<void> _quitWithoutSaving() async {
+    _gameController.quitWithoutSaving();
+    await _refreshSavedGameData();
+    if (!mounted) {
+      return;
+    }
+    _returnToMenu();
+  }
+
   void _openShop() {
     _gameController.continueFromRoundCompletion();
     _refreshSavedGameData();
     setState(() {
-      _screen = AppScreen.shop;
+      _screen = switch (_gameController.state.phase) {
+        GamePhase.bossReward => AppScreen.bossReward,
+        GamePhase.shop => AppScreen.shop,
+        _ => AppScreen.game,
+      };
       _activePerkText = null;
     });
   }
@@ -214,9 +250,22 @@ class _AppCanvasState extends State<AppCanvas> {
     _refreshSavedGameData();
   }
 
+  void _sellOwnedPerk(String perkId) {
+    _gameController.sellOwnedPerk(perkId);
+    _refreshSavedGameData();
+  }
+
   void _rerollShop() {
     _gameController.rerollShopInventory();
     _refreshSavedGameData();
+  }
+
+  void _selectBossReward(String operatorId) {
+    _gameController.selectBossOperatorReward(operatorId);
+    _refreshSavedGameData();
+    setState(() {
+      _screen = AppScreen.shop;
+    });
   }
 
   void _selectPerk(String description) {
@@ -242,118 +291,140 @@ class _AppCanvasState extends State<AppCanvas> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: switch (_screen) {
-        AppScreen.menu => MenuScreen(
-          showGamePopup: _showGamePopup,
-          showSettingsPopup: _showSettingsPopup,
-          showCollectionsPopup: _showCollectionsPopup,
-          activeTab: _activeTab,
-          collectionTab: _collectionTab,
-          calculator: _displayedPopupCalculator,
-          difficulty: _selectedDifficulty,
-          savedGameData: _savedGameData,
-          selectedCollectionPerk: _selectedCollectionPerk,
-          selectedCollectionCalculator: _selectedCollectionCalculator,
-          collectionPerks: collectionPerks,
-          collectionCalculators: calculatorOptions,
-          ownedCollectionPerkIds: _savedGameData?.ownedPerkIds ?? const [],
-          onPlayTap: _openPopup,
-          onSettingsTap: _openSettings,
-          onCollectionTap: _openCollections,
-          onSelectNewGame: () {
-            setState(() {
-              _activeTab = MenuTab.newGame;
-            });
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          switch (_screen) {
+            AppScreen.menu => MenuScreen(
+              showGamePopup: _showGamePopup,
+              showSettingsPopup: _showSettingsPopup,
+              showCollectionsPopup: _showCollectionsPopup,
+              activeTab: _activeTab,
+              collectionTab: _collectionTab,
+              calculator: _displayedPopupCalculator,
+              difficulty: _selectedDifficulty,
+              savedGameData: _savedGameData,
+              selectedCollectionPerk: _selectedCollectionPerk,
+              selectedCollectionCalculator: _selectedCollectionCalculator,
+              collectionPerks: collectionPerks,
+              collectionCalculators: calculatorOptions,
+              ownedCollectionPerkIds: _savedGameData?.ownedPerkIds ?? const [],
+              onPlayTap: _openPopup,
+              onSettingsTap: _openSettings,
+              onCollectionTap: _openCollections,
+              onSelectNewGame: () {
+                setState(() {
+                  _activeTab = MenuTab.newGame;
+                });
+              },
+              onSelectSavedGame: () {
+                _refreshSavedGameData();
+                setState(() {
+                  _activeTab = MenuTab.savedGame;
+                });
+              },
+              onSelectCollectionPerksTab: () {
+                setState(() {
+                  _collectionTab = CollectionTab.perks;
+                  _selectedCollectionCalculatorIndex = null;
+                });
+              },
+              onSelectCollectionCalculatorsTab: () {
+                setState(() {
+                  _collectionTab = CollectionTab.calculators;
+                  _selectedCollectionPerkIndex = null;
+                });
+              },
+              onCollectionPerkTap: (perk) {
+                setState(() {
+                  _selectedCollectionPerkIndex = collectionPerks.indexOf(perk);
+                  _selectedCollectionCalculatorIndex = null;
+                });
+              },
+              onCollectionCalculatorTap: (calculator) {
+                setState(() {
+                  _selectedCollectionCalculatorIndex = calculatorOptions
+                      .indexOf(calculator);
+                  _selectedCollectionPerkIndex = null;
+                });
+              },
+              onClearCollectionSelection: () {
+                setState(() {
+                  _selectedCollectionPerkIndex = null;
+                  _selectedCollectionCalculatorIndex = null;
+                });
+              },
+              onPreviousCalculator: () => _changeCalculator(-1),
+              onNextCalculator: () => _changeCalculator(1),
+              onPreviousDifficulty: () => _changeDifficulty(-1),
+              onNextDifficulty: () => _changeDifficulty(1),
+              onPopupBackTap: _closePopup,
+              onPopupPlayTap: () {
+                _startGame();
+              },
+              soundOn: _soundOn,
+              animationOn: _animationOn,
+              onSoundChanged: (value) {
+                setState(() {
+                  _soundOn = value;
+                });
+              },
+              onAnimationChanged: (value) {
+                setState(() {
+                  _animationOn = value;
+                });
+              },
+              onSettingsSaveTap: _closeSettings,
+              onSettingsBackTap: _showCollectionsPopup
+                  ? _closeCollections
+                  : _closeSettings,
+            ),
+            AppScreen.game => GameScreen(
+              calculator: _selectedCalculator,
+              difficulty: _selectedDifficulty,
+              gameState: _gameController.state,
+              activePerkText: _activePerkText,
+              onReturnToMenu: _openPauseMenu,
+              onClearTap: _gameController.clearInput,
+              onEraseTap: _gameController.backspace,
+              onSubmitTap: _gameController.submitEquation,
+              onRetryTap: _gameController.resetRound,
+              onNextStageTap: _openShop,
+              onNumberTap: _gameController.inputNumber,
+              onOperatorTap: _gameController.inputOperator,
+              onPerkTap: _selectPerk,
+              onDismissPerkOverlay: _clearPerkOverlay,
+            ),
+            AppScreen.bossReward => BossRewardScreen(
+              calculator: _selectedCalculator,
+              difficulty: _selectedDifficulty,
+              gameState: _gameController.state,
+              onReturnToMenu: _openPauseMenu,
+              onSelectRewardTap: _selectBossReward,
+            ),
+            AppScreen.shop => ShopScreen(
+              calculator: _selectedCalculator,
+              difficulty: _selectedDifficulty,
+              gameState: _gameController.state,
+              onReturnToMenu: _openPauseMenu,
+              onBuyItemTap: _buyShopItem,
+              onSellOwnedPerkTap: _sellOwnedPerk,
+              onRerollTap: _rerollShop,
+              onNextRoundTap: _startNextRoundFromShop,
+            ),
           },
-          onSelectSavedGame: () {
-            _refreshSavedGameData();
-            setState(() {
-              _activeTab = MenuTab.savedGame;
-            });
-          },
-          onSelectCollectionPerksTab: () {
-            setState(() {
-              _collectionTab = CollectionTab.perks;
-              _selectedCollectionCalculatorIndex = null;
-            });
-          },
-          onSelectCollectionCalculatorsTab: () {
-            setState(() {
-              _collectionTab = CollectionTab.calculators;
-              _selectedCollectionPerkIndex = null;
-            });
-          },
-          onCollectionPerkTap: (perk) {
-            setState(() {
-              _selectedCollectionPerkIndex = collectionPerks.indexOf(perk);
-              _selectedCollectionCalculatorIndex = null;
-            });
-          },
-          onCollectionCalculatorTap: (calculator) {
-            setState(() {
-              _selectedCollectionCalculatorIndex = calculatorOptions.indexOf(
-                calculator,
-              );
-              _selectedCollectionPerkIndex = null;
-            });
-          },
-          onClearCollectionSelection: () {
-            setState(() {
-              _selectedCollectionPerkIndex = null;
-              _selectedCollectionCalculatorIndex = null;
-            });
-          },
-          onPreviousCalculator: () => _changeCalculator(-1),
-          onNextCalculator: () => _changeCalculator(1),
-          onPreviousDifficulty: () => _changeDifficulty(-1),
-          onNextDifficulty: () => _changeDifficulty(1),
-          onPopupBackTap: _closePopup,
-          onPopupPlayTap: () {
-            _startGame();
-          },
-          soundOn: _soundOn,
-          animationOn: _animationOn,
-          onSoundChanged: (value) {
-            setState(() {
-              _soundOn = value;
-            });
-          },
-          onAnimationChanged: (value) {
-            setState(() {
-              _animationOn = value;
-            });
-          },
-          onSettingsSaveTap: _closeSettings,
-          onSettingsBackTap: _showCollectionsPopup
-              ? _closeCollections
-              : _closeSettings,
-        ),
-        AppScreen.game => GameScreen(
-          calculator: _selectedCalculator,
-          difficulty: _selectedDifficulty,
-          gameState: _gameController.state,
-          activePerkText: _activePerkText,
-          onReturnToMenu: _returnToMenu,
-          onClearTap: _gameController.clearInput,
-          onEraseTap: _gameController.backspace,
-          onSubmitTap: _gameController.submitEquation,
-          onRetryTap: _gameController.resetRound,
-          onNextStageTap: _openShop,
-          onNumberTap: _gameController.inputNumber,
-          onOperatorTap: _gameController.inputOperator,
-          onPerkTap: _selectPerk,
-          onDismissPerkOverlay: _clearPerkOverlay,
-        ),
-        AppScreen.shop => ShopScreen(
-          calculator: _selectedCalculator,
-          difficulty: _selectedDifficulty,
-          gameState: _gameController.state,
-          onReturnToMenu: _returnToMenu,
-          onBuyItemTap: _buyShopItem,
-          onRerollTap: _rerollShop,
-          onNextRoundTap: _startNextRoundFromShop,
-        ),
-      },
+          if (_showPauseMenu)
+            PauseMenuOverlay(
+              onResumeTap: _resumeGame,
+              onSaveAndQuitTap: () {
+                _saveAndQuit();
+              },
+              onQuitWithoutSavingTap: () {
+                _quitWithoutSaving();
+              },
+            ),
+        ],
+      ),
     );
   }
 }

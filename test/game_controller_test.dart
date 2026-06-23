@@ -2,15 +2,16 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kalkulatro2/core/config/perk_catalog.dart';
-import 'package:kalkulatro2/core/game/bonus_objective.dart';
-import 'package:kalkulatro2/core/game/calculator_profile.dart';
-import 'package:kalkulatro2/core/game/game_controller.dart';
-import 'package:kalkulatro2/core/game/perk.dart';
-import 'package:kalkulatro2/core/game/game_status.dart';
-import 'package:kalkulatro2/core/game/round_timer.dart';
-import 'package:kalkulatro2/core/save/game_save_service.dart';
-import 'package:kalkulatro2/data/game_data.dart';
+import 'package:kalkulatro/core/config/operator_catalog.dart';
+import 'package:kalkulatro/core/config/perk_catalog.dart';
+import 'package:kalkulatro/core/game/bonus_objective.dart';
+import 'package:kalkulatro/core/game/calculator_profile.dart';
+import 'package:kalkulatro/core/game/game_controller.dart';
+import 'package:kalkulatro/core/game/game_state.dart';
+import 'package:kalkulatro/core/game/game_status.dart';
+import 'package:kalkulatro/core/game/round_timer.dart';
+import 'package:kalkulatro/core/save/game_save_service.dart';
+import 'package:kalkulatro/data/game_data.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -105,6 +106,378 @@ void main() {
     expect(controller.isTimerRunningForTest, isFalse);
     controller.dispose();
   });
+
+  test('openPauseMenu from playing changes phase to paused', () {
+    final controller = GameController(
+      roundTimer: buildManualTimer(),
+      random: Random(7),
+    );
+
+    controller.startGame(difficulty: difficultyOptions[1]);
+    controller.openPauseMenu();
+
+    expect(controller.state.phase, GamePhase.paused);
+    controller.dispose();
+  });
+
+  test('openPauseMenu stores previous phase before pause', () {
+    final controller = GameController(
+      roundTimer: buildManualTimer(),
+      random: Random(7),
+    );
+
+    controller.startGame(difficulty: difficultyOptions[1]);
+    controller.openPauseMenu();
+
+    expect(controller.state.previousPhaseBeforePause, GamePhase.playing);
+    controller.dispose();
+  });
+
+  test('timer stops while paused', () {
+    final controller = GameController(
+      roundTimer: buildManualTimer(),
+      random: Random(7),
+    );
+
+    controller.startGame(difficulty: difficultyOptions[1]);
+    controller.openPauseMenu();
+
+    expect(controller.isTimerRunningForTest, isFalse);
+    controller.dispose();
+  });
+
+  test('resumeGame from paused returns to playing', () {
+    final controller = GameController(
+      roundTimer: buildManualTimer(),
+      random: Random(7),
+    );
+
+    controller.startGame(difficulty: difficultyOptions[1]);
+    controller.openPauseMenu();
+    controller.resumeGame();
+
+    expect(controller.state.phase, GamePhase.playing);
+    expect(controller.state.previousPhaseBeforePause, isNull);
+    controller.dispose();
+  });
+
+  test('resumeGame resumes timer without duplicate timer instances', () {
+    final controller = GameController(
+      roundTimer: buildManualTimer(),
+      random: Random(7),
+    );
+
+    controller.startGame(difficulty: difficultyOptions[1]);
+    controller.tickTimerForTest(3);
+    final remainingBeforePause = controller.state.remainingTimeSeconds;
+
+    controller.openPauseMenu();
+    controller.resumeGame();
+    controller.tickTimerForTest(1);
+
+    expect(controller.isTimerRunningForTest, isTrue);
+    expect(controller.state.remainingTimeSeconds, remainingBeforePause - 1);
+    controller.dispose();
+  });
+
+  test('pause from shop resumes back to shop', () {
+    final controller = GameController(
+      roundTimer: buildManualTimer(),
+      random: Random(7),
+    );
+
+    controller.startGame(difficulty: difficultyOptions[1]);
+    enterExpression(controller, controller.state.debugSolution!);
+    controller.submitEquation();
+    controller.continueFromRoundCompletion();
+    controller.openPauseMenu();
+    controller.resumeGame();
+
+    expect(controller.state.phase, GamePhase.shop);
+    expect(controller.isTimerRunningForTest, isFalse);
+    controller.dispose();
+  });
+
+  test('pause from roundCompletion resumes back to roundCompletion', () {
+    final controller = GameController(
+      roundTimer: buildManualTimer(),
+      random: Random(7),
+    );
+
+    controller.startGame(difficulty: difficultyOptions[1]);
+    enterExpression(controller, controller.state.debugSolution!);
+    controller.submitEquation();
+    controller.openPauseMenu();
+    controller.resumeGame();
+
+    expect(controller.state.phase, GamePhase.roundCompletion);
+    expect(controller.isTimerRunningForTest, isFalse);
+    controller.dispose();
+  });
+
+  test('saveAndQuit calls save service', () async {
+    final saveService = TrackingGameSaveService();
+    final controller = GameController(
+      roundTimer: buildManualTimer(),
+      random: Random(7),
+      saveService: saveService,
+    );
+
+    controller.startGame(difficulty: difficultyOptions[1]);
+    controller.openPauseMenu();
+    await controller.saveAndQuit();
+
+    expect(saveService.saveCallCount, 1);
+    expect(saveService.lastSavedState?.phase, GamePhase.playing);
+    controller.dispose();
+  });
+
+  test('saveAndQuit stops timer', () async {
+    final saveService = TrackingGameSaveService();
+    final controller = GameController(
+      roundTimer: buildManualTimer(),
+      random: Random(7),
+      saveService: saveService,
+    );
+
+    controller.startGame(difficulty: difficultyOptions[1]);
+    controller.openPauseMenu();
+    await controller.saveAndQuit();
+
+    expect(controller.isTimerRunningForTest, isFalse);
+    controller.dispose();
+  });
+
+  test('quitWithoutSaving does not call save service', () {
+    final saveService = TrackingGameSaveService();
+    final controller = GameController(
+      roundTimer: buildManualTimer(),
+      random: Random(7),
+      saveService: saveService,
+    );
+
+    controller.startGame(difficulty: difficultyOptions[1]);
+    controller.openPauseMenu();
+    controller.quitWithoutSaving();
+
+    expect(saveService.saveCallCount, 0);
+    expect(controller.isTimerRunningForTest, isFalse);
+    controller.dispose();
+  });
+
+  test('remainingTimeSeconds does not reduce while paused', () {
+    final controller = GameController(
+      roundTimer: buildManualTimer(),
+      random: Random(7),
+    );
+
+    controller.startGame(difficulty: difficultyOptions[1]);
+    controller.tickTimerForTest(4);
+    final remainingAtPause = controller.state.remainingTimeSeconds;
+
+    controller.openPauseMenu();
+    controller.tickTimerForTest(5);
+
+    expect(controller.state.remainingTimeSeconds, remainingAtPause);
+    controller.dispose();
+  });
+
+  test('boss round clear generates pending boss operator rewards', () {
+    final controller = GameController(
+      roundTimer: buildManualTimer(),
+      random: Random(7),
+    );
+
+    controller.startGame(difficulty: difficultyOptions[1]);
+    controller.setCurrentStageForTest(5);
+    controller.setActiveBonusObjectivesForTest([
+      const BonusObjective(
+        id: 'boss_a',
+        title: 'Boss A',
+        description: 'Clear without mistakes',
+        rewardMoney: 1,
+        type: BonusObjectiveType.noMistake,
+      ),
+      const BonusObjective(
+        id: 'boss_b',
+        title: 'Boss B',
+        description: 'Clear without mistakes',
+        rewardMoney: 1,
+        type: BonusObjectiveType.noMistake,
+      ),
+      const BonusObjective(
+        id: 'boss_c',
+        title: 'Boss C',
+        description: 'Clear without mistakes',
+        rewardMoney: 1,
+        type: BonusObjectiveType.noMistake,
+      ),
+    ]);
+
+    enterExpression(controller, controller.state.debugSolution!);
+    controller.submitEquation();
+
+    expect(controller.state.pendingBossRewards, isNotEmpty);
+    expect(controller.state.pendingBossRewards.first.id, 'modulo');
+    controller.dispose();
+  });
+
+  test('normal round clear does not generate boss operator reward', () {
+    final controller = GameController(
+      roundTimer: buildManualTimer(),
+      random: Random(7),
+    );
+
+    controller.startGame(difficulty: difficultyOptions[1]);
+    enterExpression(controller, controller.state.debugSolution!);
+    controller.submitEquation();
+
+    expect(controller.state.pendingBossRewards, isEmpty);
+    controller.dispose();
+  });
+
+  test('boss reward never uses default operators or unlocked operators', () {
+    final rewards = buildBossRewardCandidates(const ['modulo']);
+
+    expect(rewards, isEmpty);
+    expect(
+      rewards.where((reward) => reward.isDefault || reward.id == 'modulo'),
+      isEmpty,
+    );
+  });
+
+  test('selectBossOperatorReward unlocks operator and opens shop', () {
+    final controller = GameController(
+      roundTimer: buildManualTimer(),
+      random: Random(7),
+    );
+
+    controller.startGame(difficulty: difficultyOptions[1]);
+    controller.setCurrentStageForTest(5);
+    controller.setActiveBonusObjectivesForTest([
+      const BonusObjective(
+        id: 'boss_a',
+        title: 'Boss A',
+        description: 'Clear without mistakes',
+        rewardMoney: 1,
+        type: BonusObjectiveType.noMistake,
+      ),
+      const BonusObjective(
+        id: 'boss_b',
+        title: 'Boss B',
+        description: 'Clear without mistakes',
+        rewardMoney: 1,
+        type: BonusObjectiveType.noMistake,
+      ),
+      const BonusObjective(
+        id: 'boss_c',
+        title: 'Boss C',
+        description: 'Clear without mistakes',
+        rewardMoney: 1,
+        type: BonusObjectiveType.noMistake,
+      ),
+    ]);
+    enterExpression(controller, controller.state.debugSolution!);
+    controller.submitEquation();
+    controller.continueFromRoundCompletion();
+    controller.selectBossOperatorReward('modulo');
+
+    expect(
+      controller.state.unlockedExtraOperators.map((operator) => operator.id),
+      contains('modulo'),
+    );
+    expect(controller.state.availableOperatorSymbols, contains('%'));
+    expect(controller.state.phase, GamePhase.shop);
+    controller.dispose();
+  });
+
+  test('boss flow becomes roundCompletion to bossReward to shop', () {
+    final controller = GameController(
+      roundTimer: buildManualTimer(),
+      random: Random(7),
+    );
+
+    controller.startGame(difficulty: difficultyOptions[1]);
+    controller.setCurrentStageForTest(5);
+    controller.setActiveBonusObjectivesForTest([
+      const BonusObjective(
+        id: 'boss_a',
+        title: 'Boss A',
+        description: 'Clear without mistakes',
+        rewardMoney: 1,
+        type: BonusObjectiveType.noMistake,
+      ),
+      const BonusObjective(
+        id: 'boss_b',
+        title: 'Boss B',
+        description: 'Clear without mistakes',
+        rewardMoney: 1,
+        type: BonusObjectiveType.noMistake,
+      ),
+      const BonusObjective(
+        id: 'boss_c',
+        title: 'Boss C',
+        description: 'Clear without mistakes',
+        rewardMoney: 1,
+        type: BonusObjectiveType.noMistake,
+      ),
+    ]);
+    enterExpression(controller, controller.state.debugSolution!);
+    controller.submitEquation();
+    expect(controller.state.phase, GamePhase.roundCompletion);
+
+    controller.continueFromRoundCompletion();
+    expect(controller.state.phase, GamePhase.bossReward);
+
+    controller.selectBossOperatorReward('modulo');
+    expect(controller.state.phase, GamePhase.shop);
+    controller.dispose();
+  });
+
+  test(
+    'boss reward fallback does not crash when all extra operators are unlocked',
+    () {
+      final controller = GameController(
+        roundTimer: buildManualTimer(),
+        random: Random(7),
+      );
+
+      controller.startGame(difficulty: difficultyOptions[1]);
+      controller.setUnlockedExtraOperatorsForTest(const ['modulo']);
+      controller.setCurrentStageForTest(5);
+      controller.setActiveBonusObjectivesForTest([
+        const BonusObjective(
+          id: 'boss_a',
+          title: 'Boss A',
+          description: 'Clear without mistakes',
+          rewardMoney: 1,
+          type: BonusObjectiveType.noMistake,
+        ),
+        const BonusObjective(
+          id: 'boss_b',
+          title: 'Boss B',
+          description: 'Clear without mistakes',
+          rewardMoney: 1,
+          type: BonusObjectiveType.noMistake,
+        ),
+        const BonusObjective(
+          id: 'boss_c',
+          title: 'Boss C',
+          description: 'Clear without mistakes',
+          rewardMoney: 1,
+          type: BonusObjectiveType.noMistake,
+        ),
+      ]);
+      enterExpression(controller, controller.state.debugSolution!);
+      controller.submitEquation();
+      final moneyAfterRound = controller.state.money;
+      controller.continueFromRoundCompletion();
+
+      expect(controller.state.phase, GamePhase.shop);
+      expect(controller.state.money, moneyAfterRound + 5);
+      controller.dispose();
+    },
+  );
 
   test('startNextRound from shop increases stage and returns to playing', () {
     final controller = GameController(
@@ -465,6 +838,95 @@ void main() {
           .where((perk) => perk.id == item.perk.id)
           .length,
       1,
+    );
+    controller.dispose();
+  });
+
+  test('cannot buy more than 3 perks in a run', () {
+    final controller = GameController(
+      roundTimer: buildManualTimer(),
+      random: Random(7),
+    );
+
+    controller.startGame(difficulty: difficultyOptions[1]);
+    controller.openShop();
+    controller.setMoneyForTest(100);
+
+    while (controller.state.ownedPerks.length < 3) {
+      final nextItem = controller.state.shopInventory.firstWhere(
+        (item) => !item.purchased,
+      );
+      controller.buyShopItem(nextItem.id);
+      if (controller.state.ownedPerks.length < 3) {
+        controller.rerollShopInventory();
+      }
+    }
+
+    final moneyBeforeExtraBuy = controller.state.money;
+    final extraItem = controller.state.shopInventory.firstWhere(
+      (item) => !item.purchased,
+    );
+    controller.buyShopItem(extraItem.id);
+
+    expect(controller.state.ownedPerks, hasLength(3));
+    expect(controller.state.money, moneyBeforeExtraBuy);
+    expect(controller.state.errorMessage, 'You can only own 3 perks per run.');
+    controller.dispose();
+  });
+
+  test('sellOwnedPerk refunds money and removes owned perk', () {
+    final controller = GameController(
+      roundTimer: buildManualTimer(),
+      random: Random(7),
+    );
+
+    controller.startGame(difficulty: difficultyOptions[1]);
+    controller.openShop();
+    controller.setMoneyForTest(100);
+    final item = controller.state.shopInventory.first;
+
+    controller.buyShopItem(item.id);
+    final moneyAfterBuy = controller.state.money;
+    controller.sellOwnedPerk(item.perk.id);
+
+    expect(
+      controller.state.money,
+      moneyAfterBuy + (item.perk.price * 0.5).round(),
+    );
+    expect(
+      controller.state.ownedPerks.any((perk) => perk.id == item.perk.id),
+      isFalse,
+    );
+    expect(
+      controller.state.shopInventory
+          .firstWhere((offer) => offer.id == item.id)
+          .purchased,
+      isFalse,
+    );
+    controller.dispose();
+  });
+
+  test('selling Healthy Diet removes its extra heart slot', () {
+    final controller = GameController(
+      roundTimer: buildManualTimer(),
+      random: Random(7),
+    );
+
+    controller.startGame(difficulty: difficultyOptions[1]);
+    controller.openShop();
+    controller.setMoneyForTest(100);
+    final healthyDiet = perkCatalog.firstWhere(
+      (perk) => perk.id == 'healthy_diet',
+    );
+
+    controller.grantPerkForTest(healthyDiet);
+    final maxLivesWithPerk = controller.state.maxLives;
+    controller.sellOwnedPerk(healthyDiet.id);
+
+    expect(controller.state.maxLives, maxLivesWithPerk - 1);
+    expect(
+      controller.state.remainingLives <= controller.state.maxLives,
+      isTrue,
     );
     controller.dispose();
   });
@@ -1372,6 +1834,19 @@ class ControlledRandom implements Random {
 
 class FixedShieldRandom extends ControlledRandom {
   FixedShieldRandom() : super(0.0);
+}
+
+class TrackingGameSaveService extends GameSaveService {
+  TrackingGameSaveService() : super(store: InMemorySaveStore());
+
+  int saveCallCount = 0;
+  GameState? lastSavedState;
+
+  @override
+  Future<void> saveGame(GameState state) async {
+    saveCallCount += 1;
+    lastSavedState = state;
+  }
 }
 
 class InMemorySaveStore implements SaveStore {

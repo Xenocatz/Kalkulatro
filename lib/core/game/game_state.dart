@@ -1,19 +1,22 @@
 import '../math/equation_token.dart';
+import '../config/operator_catalog.dart';
 import 'bonus_objective.dart';
 import 'calculator_profile.dart';
+import 'game_operator.dart';
 import 'game_status.dart';
 import 'perk.dart';
 import 'round_reward.dart';
 
 class GameState {
-  const GameState({
+  GameState({
     required this.currentStage,
     required this.target,
     required this.equationTokens,
     required this.availableNumbers,
-    required this.defaultOperators,
-    required this.unlockedExtraOperators,
-    required this.availableOperators,
+    required List<dynamic> defaultOperators,
+    required List<dynamic> unlockedExtraOperators,
+    required List<dynamic> availableOperators,
+    List<dynamic> pendingBossRewards = const [],
     required this.activePerks,
     required this.ownedPerks,
     required this.shopInventory,
@@ -36,6 +39,8 @@ class GameState {
     required this.timeLimitSeconds,
     required this.remainingTimeSeconds,
     required this.phase,
+    this.previousPhaseBeforePause,
+    this.pauseMessage,
     required this.gameStatus,
     required this.submitResult,
     required this.errorMessage,
@@ -55,18 +60,23 @@ class GameState {
     required this.disabledBossObjectiveId,
     required this.effectiveBossObjectiveRequirementCount,
     required this.bossRequirementRerollUsed,
+    this.lastUnlockedOperator,
     required this.debugSolution,
-  });
+  }) : defaultOperators = _normalizeOperators(defaultOperators),
+       unlockedExtraOperators = _normalizeOperators(unlockedExtraOperators),
+       availableOperators = _normalizeOperators(availableOperators),
+       pendingBossRewards = _normalizeOperators(pendingBossRewards);
 
   factory GameState.initial() {
-    return const GameState(
+    return GameState(
       currentStage: 1,
       target: 101,
       equationTokens: [],
       availableNumbers: [1, 2, 3, 4, 5, 6, 7, 8, 9, 0],
-      defaultOperators: ['+', '-', '*', '/', '^'],
+      defaultOperators: [],
       unlockedExtraOperators: [],
-      availableOperators: ['+', '-', '*', '/', '^'],
+      availableOperators: [],
+      pendingBossRewards: [],
       activePerks: [],
       ownedPerks: [],
       shopInventory: [],
@@ -89,6 +99,8 @@ class GameState {
       timeLimitSeconds: 60,
       remainingTimeSeconds: 60,
       phase: GamePhase.initial,
+      previousPhaseBeforePause: null,
+      pauseMessage: null,
       gameStatus: GameStatus.initial,
       submitResult: SubmitResult.idle,
       errorMessage: null,
@@ -108,6 +120,7 @@ class GameState {
       disabledBossObjectiveId: null,
       effectiveBossObjectiveRequirementCount: 3,
       bossRequirementRerollUsed: false,
+      lastUnlockedOperator: null,
       debugSolution: null,
     );
   }
@@ -116,9 +129,10 @@ class GameState {
   final int target;
   final List<EquationToken> equationTokens;
   final List<int> availableNumbers;
-  final List<String> defaultOperators;
-  final List<String> unlockedExtraOperators;
-  final List<String> availableOperators;
+  final List<GameOperator> defaultOperators;
+  final List<GameOperator> unlockedExtraOperators;
+  final List<GameOperator> availableOperators;
+  final List<GameOperator> pendingBossRewards;
   final List<String> activePerks;
   final List<Perk> ownedPerks;
   final List<ShopItem> shopInventory;
@@ -141,6 +155,8 @@ class GameState {
   final int timeLimitSeconds;
   final int remainingTimeSeconds;
   final GamePhase phase;
+  final GamePhase? previousPhaseBeforePause;
+  final String? pauseMessage;
   final GameStatus gameStatus;
   final SubmitResult submitResult;
   final String? errorMessage;
@@ -160,6 +176,7 @@ class GameState {
   final String? disabledBossObjectiveId;
   final int effectiveBossObjectiveRequirementCount;
   final bool bossRequirementRerollUsed;
+  final GameOperator? lastUnlockedOperator;
   final String? debugSolution;
 
   String get currentInput => equationTokens.map((token) => token.value).join();
@@ -173,17 +190,27 @@ class GameState {
       )
       .join();
   bool get isGameOver => phase == GamePhase.gameOver;
+  bool get isPaused => phase == GamePhase.paused;
   bool get isWin => phase == GamePhase.roundCompletion;
   bool get isBossStage => currentStage % 5 == 0;
+  bool get hasPendingBossReward => pendingBossRewards.isNotEmpty;
+  List<String> get availableOperatorSymbols => availableOperators
+      .map((operator) => operator.symbol)
+      .toList(growable: false);
+  List<String> get unlockedExtraOperatorIds => unlockedExtraOperators
+      .map((operator) => operator.id)
+      .toList(growable: false);
 
   GameState copyWith({
     int? currentStage,
     int? target,
     List<EquationToken>? equationTokens,
     List<int>? availableNumbers,
-    List<String>? defaultOperators,
-    List<String>? unlockedExtraOperators,
-    List<String>? availableOperators,
+    List<dynamic>? defaultOperators,
+    List<dynamic>? unlockedExtraOperators,
+    List<dynamic>? availableOperators,
+    List<dynamic>? pendingBossRewards,
+    bool clearPendingBossRewards = false,
     List<String>? activePerks,
     List<Perk>? ownedPerks,
     List<ShopItem>? shopInventory,
@@ -206,6 +233,10 @@ class GameState {
     int? timeLimitSeconds,
     int? remainingTimeSeconds,
     GamePhase? phase,
+    GamePhase? previousPhaseBeforePause,
+    bool clearPreviousPhaseBeforePause = false,
+    String? pauseMessage,
+    bool clearPauseMessage = false,
     GameStatus? gameStatus,
     SubmitResult? submitResult,
     String? errorMessage,
@@ -232,6 +263,8 @@ class GameState {
     bool clearDisabledBossObjectiveId = false,
     int? effectiveBossObjectiveRequirementCount,
     bool? bossRequirementRerollUsed,
+    GameOperator? lastUnlockedOperator,
+    bool clearLastUnlockedOperator = false,
     String? debugSolution,
     bool clearDebugSolution = false,
   }) {
@@ -244,6 +277,9 @@ class GameState {
       unlockedExtraOperators:
           unlockedExtraOperators ?? this.unlockedExtraOperators,
       availableOperators: availableOperators ?? this.availableOperators,
+      pendingBossRewards: clearPendingBossRewards
+          ? const []
+          : pendingBossRewards ?? this.pendingBossRewards,
       activePerks: activePerks ?? this.activePerks,
       ownedPerks: ownedPerks ?? this.ownedPerks,
       shopInventory: shopInventory ?? this.shopInventory,
@@ -271,6 +307,12 @@ class GameState {
       timeLimitSeconds: timeLimitSeconds ?? this.timeLimitSeconds,
       remainingTimeSeconds: remainingTimeSeconds ?? this.remainingTimeSeconds,
       phase: phase ?? this.phase,
+      previousPhaseBeforePause: clearPreviousPhaseBeforePause
+          ? null
+          : (previousPhaseBeforePause ?? this.previousPhaseBeforePause),
+      pauseMessage: clearPauseMessage
+          ? null
+          : (pauseMessage ?? this.pauseMessage),
       gameStatus: gameStatus ?? this.gameStatus,
       submitResult: submitResult ?? this.submitResult,
       errorMessage: clearErrorMessage
@@ -311,9 +353,35 @@ class GameState {
           this.effectiveBossObjectiveRequirementCount,
       bossRequirementRerollUsed:
           bossRequirementRerollUsed ?? this.bossRequirementRerollUsed,
+      lastUnlockedOperator: clearLastUnlockedOperator
+          ? null
+          : (lastUnlockedOperator ?? this.lastUnlockedOperator),
       debugSolution: clearDebugSolution
           ? null
           : (debugSolution ?? this.debugSolution),
     );
+  }
+
+  static List<GameOperator> _normalizeOperators(List<dynamic> operators) {
+    return operators
+        .map((operator) {
+          if (operator is GameOperator) {
+            return operator;
+          }
+          if (operator is String) {
+            return findOperatorBySymbol(operator) ??
+                findOperatorById(operator) ??
+                GameOperator(
+                  id: operator,
+                  symbol: operator,
+                  label: operator,
+                  description: '',
+                  isDefault: false,
+                  isUnlocked: true,
+                );
+          }
+          throw ArgumentError.value(operator, 'operators');
+        })
+        .toList(growable: false);
   }
 }

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import '../../models/game_models.dart';
+import '../config/operator_catalog.dart';
 import '../config/calculator_catalog.dart';
 import '../config/bonus_objective_catalog.dart';
 import '../config/game_config.dart';
@@ -16,6 +17,7 @@ import '../save/game_save_service.dart';
 import 'bonus_objective.dart';
 import 'calculator_profile.dart';
 import 'generated_target.dart';
+import 'game_operator.dart';
 import 'game_state.dart';
 import 'game_status.dart';
 import 'perk.dart';
@@ -29,6 +31,9 @@ class GameController extends ChangeNotifier {
   static const int _bossRequirementRerollCost = 5;
   static const int _targetRerollCost = 3;
   static const int _shopRerollCost = 2;
+  static const int _maxOwnedPerks = 3;
+  static const double _shopSellRefundRate = 0.5;
+  static const int _bossRewardFallbackMoney = 5;
   static const int _earlyRoundTargetMaxExclusive = 500;
   static const double _holyShieldAvoidChance = 0.3;
   static const double _luckyCalcBonusChance = 0.33;
@@ -83,17 +88,23 @@ class GameController extends ChangeNotifier {
         calculatorCatalog[selectedCalculator]?.type ?? CalculatorType.basic;
     final initialMoney = calculatorType == CalculatorType.golden ? 10 : 0;
     final initialLifeBonus = calculatorType == CalculatorType.rose ? 2 : 0;
+    final defaultOperators = buildDefaultOperators();
     final generatedTarget = _generateTargetForCurrentConfig(
       unlockedExtraOperators: const [],
+      defaultOperators: defaultOperators,
     );
     _state = GameState(
       currentStage: 1,
       target: generatedTarget.target,
       equationTokens: const [],
       availableNumbers: _config.availableNumbers,
-      defaultOperators: _config.defaultOperators,
+      defaultOperators: defaultOperators,
       unlockedExtraOperators: const [],
-      availableOperators: List.unmodifiable([..._config.defaultOperators]),
+      availableOperators: buildAvailableOperators(
+        defaultOperators: defaultOperators,
+        unlockedExtraOperators: const [],
+      ),
+      pendingBossRewards: const [],
       activePerks: const [],
       ownedPerks: const [],
       shopInventory: const [],
@@ -135,6 +146,7 @@ class GameController extends ChangeNotifier {
       disabledBossObjectiveId: null,
       effectiveBossObjectiveRequirementCount: _bossRequiredCompletedObjectives,
       bossRequirementRerollUsed: false,
+      lastUnlockedOperator: null,
       debugSolution: generatedTarget.debugSolution,
     );
     unawaited(_saveService.deleteSave());
@@ -168,6 +180,8 @@ class GameController extends ChangeNotifier {
         clearLastSubmittedEquation: true,
         clearLastCompletedEquation: true,
         clearFormulaHintOutput: true,
+        clearPendingBossRewards: true,
+        clearLastUnlockedOperator: true,
         calculatorBonusMoneyThisRound: 0,
         lastLuckyBonus: 0,
         activeBonusObjectives: bossRuleState.objectives,
@@ -200,6 +214,86 @@ class GameController extends ChangeNotifier {
       return;
     }
     startRound();
+  }
+
+  void openPauseMenu() {
+    final phase = _state.phase;
+    if (phase != GamePhase.playing &&
+        phase != GamePhase.roundCompletion &&
+        phase != GamePhase.bossReward &&
+        phase != GamePhase.shop &&
+        phase != GamePhase.gameOver) {
+      return;
+    }
+
+    if (phase == GamePhase.paused) {
+      return;
+    }
+
+    pauseTimer();
+    _setState(
+      _state.copyWith(
+        phase: GamePhase.paused,
+        previousPhaseBeforePause: phase,
+        clearPauseMessage: true,
+      ),
+    );
+  }
+
+  void resumeGame() {
+    if (_state.phase != GamePhase.paused) {
+      return;
+    }
+
+    final previousPhase = _state.previousPhaseBeforePause ?? GamePhase.playing;
+    _setState(
+      _state.copyWith(
+        phase: previousPhase,
+        clearPreviousPhaseBeforePause: true,
+        clearPauseMessage: true,
+      ),
+    );
+    resumeTimerIfNeeded();
+  }
+
+  Future<void> saveAndQuit() async {
+    final restorableState = _state.phase == GamePhase.paused
+        ? _state.copyWith(
+            phase: _state.previousPhaseBeforePause ?? GamePhase.playing,
+            clearPreviousPhaseBeforePause: true,
+            clearPauseMessage: true,
+          )
+        : _state.copyWith(
+            clearPreviousPhaseBeforePause: true,
+            clearPauseMessage: true,
+          );
+
+    _roundTimer.stop();
+    await _saveService.saveGame(restorableState);
+    _setState(restorableState);
+  }
+
+  void quitWithoutSaving() {
+    _roundTimer.stop();
+    _setState(GameState.initial());
+  }
+
+  void pauseTimer() {
+    _roundTimer.stop();
+  }
+
+  void resumeTimerIfNeeded() {
+    if (_state.phase != GamePhase.playing || !_config.timerEnabled) {
+      return;
+    }
+
+    _roundTimer.start(
+      initialSeconds: _state.remainingTimeSeconds,
+      onTick: (remainingSeconds) {
+        _setState(_state.copyWith(remainingTimeSeconds: remainingSeconds));
+      },
+      onTimeout: handleTimeout,
+    );
   }
 
   void inputNumber(int number) {
@@ -256,8 +350,9 @@ class GameController extends ChangeNotifier {
     }
 
     final normalized = _normalizeOperator(operator);
-    if (!_state.availableOperators.contains(operator) &&
-        !_state.availableOperators.contains(normalized)) {
+    final availableSymbols = _state.availableOperatorSymbols;
+    if (!availableSymbols.contains(operator) &&
+        !availableSymbols.contains(normalized)) {
       _setError('Operator $operator is not available in this round.');
       return;
     }
@@ -438,6 +533,9 @@ class GameController extends ChangeNotifier {
     final healedLives = shouldHealFromHands
         ? min(_state.maxLives, _state.remainingLives + 1)
         : _state.remainingLives;
+    final pendingBossRewards = _state.isBossStage
+        ? generateBossOperatorRewards()
+        : const <GameOperator>[];
     _setState(
       _state.copyWith(
         money: _state.money + reward.totalReward,
@@ -467,13 +565,81 @@ class GameController extends ChangeNotifier {
         lastRemainingTime: _state.remainingTimeSeconds,
         lastSubmittedEquation: _state.displayInput,
         lastCompletedEquation: _state.displayInput,
+        pendingBossRewards: pendingBossRewards,
+        clearLastUnlockedOperator: true,
       ),
     );
+  }
+
+  List<GameOperator> generateBossOperatorRewards() {
+    return buildBossRewardCandidates(
+      _state.unlockedExtraOperatorIds,
+    ).take(3).toList(growable: false);
+  }
+
+  void selectBossOperatorReward(String operatorId) {
+    if (_state.phase != GamePhase.bossReward) {
+      return;
+    }
+
+    final selected = _state.pendingBossRewards.firstWhere(
+      (operator) => operator.id == operatorId,
+      orElse: () => const GameOperator(
+        id: '',
+        symbol: '',
+        label: '',
+        description: '',
+        isDefault: false,
+        isUnlocked: false,
+      ),
+    );
+
+    if (selected.id.isEmpty) {
+      return;
+    }
+
+    final updatedUnlocked = [
+      ..._state.unlockedExtraOperators,
+      selected.copyWith(isUnlocked: true),
+    ];
+
+    _setState(
+      _state.copyWith(
+        unlockedExtraOperators: updatedUnlocked,
+        availableOperators: buildAvailableOperators(
+          defaultOperators: _state.defaultOperators,
+          unlockedExtraOperators: updatedUnlocked,
+        ),
+        clearPendingBossRewards: true,
+        lastUnlockedOperator: selected.copyWith(isUnlocked: true),
+      ),
+    );
+    openShop();
   }
 
   void continueFromRoundCompletion() {
     if (_state.phase != GamePhase.roundCompletion) {
       return;
+    }
+
+    if (_state.lastClearedStage % 5 == 0) {
+      if (_state.hasPendingBossReward) {
+        _setState(
+          _state.copyWith(
+            phase: GamePhase.bossReward,
+            gameStatus: GameStatus.roundSuccess,
+            isRoundActive: false,
+          ),
+        );
+        unawaited(_saveService.saveGame(_state));
+        return;
+      }
+      _setState(
+        _state.copyWith(
+          money: _state.money + _bossRewardFallbackMoney,
+          lastUnlockedOperator: null,
+        ),
+      );
     }
 
     openShop();
@@ -487,7 +653,8 @@ class GameController extends ChangeNotifier {
         isRoundActive: false,
         shopInventory: _state.shopInventory.isEmpty
             ? _generateShopInventory()
-            : _state.shopInventory,
+            : _syncShopInventoryPurchaseState(_state.shopInventory),
+        clearPendingBossRewards: true,
         isFirstShopRerollFreeAvailable:
             _state.selectedCalculator == CalculatorType.nebula,
         firstShopRerollUsed: false,
@@ -521,6 +688,7 @@ class GameController extends ChangeNotifier {
         firstShopRerollUsed: false,
         isFirstShopRerollFreeAvailable: false,
         clearLastCompletedEquation: true,
+        clearPendingBossRewards: true,
         debugSolution: generatedTarget.debugSolution,
       ),
     );
@@ -648,6 +816,11 @@ class GameController extends ChangeNotifier {
       return;
     }
 
+    if (_state.ownedPerks.length >= _maxOwnedPerks) {
+      _setError('You can only own $_maxOwnedPerks perks per run.');
+      return;
+    }
+
     if (_state.money < item.perk.price) {
       _setError('Not enough money for ${item.perk.name}.');
       return;
@@ -655,36 +828,52 @@ class GameController extends ChangeNotifier {
 
     var nextState = _state.copyWith(
       money: _state.money - item.perk.price,
-      shopInventory: List<ShopItem>.from(_state.shopInventory)
-        ..[index] = item.copyWith(purchased: true),
+      shopInventory: _syncShopInventoryPurchaseStateForOwnedPerks(
+        List<ShopItem>.from(_state.shopInventory)
+          ..[index] = item.copyWith(purchased: true),
+        ownedPerks: [..._state.ownedPerks, item.perk],
+      ),
       ownedPerks: List<Perk>.from(_state.ownedPerks)..add(item.perk),
-      activePerks: List<String>.from(_state.activePerks)..add(item.perk.name),
+      activePerks: _buildActivePerkNames([..._state.ownedPerks, item.perk]),
       clearErrorMessage: true,
     );
 
-    switch (item.perk.type) {
-      case PerkType.theTwin:
-        nextState = nextState.copyWith(
-          twoDigitUsesPerRound: nextState.twoDigitUsesPerRound + 1,
-        );
-      case PerkType.healthyDiet:
-        nextState = nextState.copyWith(
-          maxLives: nextState.maxLives + 1,
-          remainingLives: nextState.remainingLives + 1,
-        );
-      case PerkType.ruleBreaker:
-      case PerkType.greedyBilly:
-      case PerkType.doubleJeopardy:
-      case PerkType.healingHands:
-      case PerkType.enlightenedSight:
-      case PerkType.lifeInsurance:
-      case PerkType.injuryTime:
-      case PerkType.holyShield:
-      case PerkType.theManipulator:
-      case PerkType.reTarget:
-    }
+    nextState = _applyPerkEffects(nextState, item.perk);
 
     _setState(nextState);
+    unawaited(_saveService.saveGame(_state));
+  }
+
+  void sellOwnedPerk(String perkId) {
+    if (_state.phase != GamePhase.shop) {
+      return;
+    }
+
+    final perkIndex = _state.ownedPerks.indexWhere((perk) => perk.id == perkId);
+    if (perkIndex == -1) {
+      return;
+    }
+
+    final perk = _state.ownedPerks[perkIndex];
+    final updatedOwnedPerks = List<Perk>.from(_state.ownedPerks)
+      ..removeAt(perkIndex);
+    final refundedMoney = _state.money + _sellRefundFor(perk);
+
+    var nextState = _state.copyWith(
+      money: refundedMoney,
+      ownedPerks: updatedOwnedPerks,
+      activePerks: _buildActivePerkNames(updatedOwnedPerks),
+      shopInventory: _syncShopInventoryPurchaseStateForOwnedPerks(
+        _state.shopInventory,
+        ownedPerks: updatedOwnedPerks,
+      ),
+      clearErrorMessage: true,
+    );
+
+    nextState = _removePerkEffects(nextState, perk);
+
+    _setState(nextState);
+    unawaited(_saveService.saveGame(_state));
   }
 
   void loseLife({
@@ -861,14 +1050,25 @@ class GameController extends ChangeNotifier {
   }
 
   @visibleForTesting
+  void setUnlockedExtraOperatorsForTest(List<String> operatorIds) {
+    final unlockedExtras = buildUnlockedExtraOperators(operatorIds);
+    _setState(
+      _state.copyWith(
+        unlockedExtraOperators: unlockedExtras,
+        availableOperators: buildAvailableOperators(
+          defaultOperators: _state.defaultOperators,
+          unlockedExtraOperators: unlockedExtras,
+        ),
+      ),
+    );
+  }
+
+  @visibleForTesting
   void setOwnedPerksForTest(List<Perk> perks) {
     _setState(
       _state.copyWith(
         ownedPerks: perks,
-        activePerks: perks
-            .where((perk) => !perk.isConsumed)
-            .map((perk) => perk.name)
-            .toList(growable: false),
+        activePerks: _buildActivePerkNames(perks),
       ),
     );
   }
@@ -877,30 +1077,10 @@ class GameController extends ChangeNotifier {
   void grantPerkForTest(Perk perk) {
     var nextState = _state.copyWith(
       ownedPerks: List<Perk>.from(_state.ownedPerks)..add(perk),
-      activePerks: List<String>.from(_state.activePerks)..add(perk.name),
+      activePerks: _buildActivePerkNames([..._state.ownedPerks, perk]),
     );
 
-    switch (perk.type) {
-      case PerkType.theTwin:
-        nextState = nextState.copyWith(
-          twoDigitUsesPerRound: nextState.twoDigitUsesPerRound + 1,
-        );
-      case PerkType.healthyDiet:
-        nextState = nextState.copyWith(
-          maxLives: nextState.maxLives + 1,
-          remainingLives: nextState.remainingLives + 1,
-        );
-      case PerkType.ruleBreaker:
-      case PerkType.greedyBilly:
-      case PerkType.doubleJeopardy:
-      case PerkType.healingHands:
-      case PerkType.enlightenedSight:
-      case PerkType.lifeInsurance:
-      case PerkType.injuryTime:
-      case PerkType.holyShield:
-      case PerkType.theManipulator:
-      case PerkType.reTarget:
-    }
+    nextState = _applyPerkEffects(nextState, perk);
 
     _setState(nextState);
   }
@@ -994,9 +1174,17 @@ class GameController extends ChangeNotifier {
       target: saveData.target,
       equationTokens: _saveService.restoreTokens(saveData.currentInputTokens),
       availableNumbers: saveData.availableNumbers,
-      defaultOperators: _config.defaultOperators,
-      unlockedExtraOperators: saveData.unlockedExtraOperators,
-      availableOperators: saveData.availableOperators,
+      defaultOperators: buildDefaultOperators(),
+      unlockedExtraOperators: buildUnlockedExtraOperators(
+        saveData.unlockedExtraOperatorIds,
+      ),
+      availableOperators: buildAvailableOperators(
+        defaultOperators: buildDefaultOperators(),
+        unlockedExtraOperators: buildUnlockedExtraOperators(
+          saveData.unlockedExtraOperatorIds,
+        ),
+      ),
+      pendingBossRewards: const [],
       activePerks: ownedPerks
           .where((perk) => !perk.isConsumed)
           .map((perk) => perk.name)
@@ -1025,8 +1213,12 @@ class GameController extends ChangeNotifier {
       timeLimitSeconds: saveData.timeLimitSeconds,
       remainingTimeSeconds: saveData.remainingTimeSeconds,
       phase: saveData.gamePhase,
+      previousPhaseBeforePause: null,
+      pauseMessage: null,
       gameStatus: switch (saveData.gamePhase) {
         GamePhase.playing => GameStatus.playing,
+        GamePhase.paused => GameStatus.playing,
+        GamePhase.bossReward => GameStatus.roundSuccess,
         GamePhase.shop => GameStatus.roundSuccess,
         GamePhase.roundCompletion => GameStatus.roundSuccess,
         GamePhase.gameOver => GameStatus.gameOver,
@@ -1056,19 +1248,12 @@ class GameController extends ChangeNotifier {
       disabledBossObjectiveId: null,
       effectiveBossObjectiveRequirementCount: _bossRequiredCompletedObjectives,
       bossRequirementRerollUsed: false,
+      lastUnlockedOperator: null,
       debugSolution: null,
     );
     notifyListeners();
 
-    if (saveData.gamePhase == GamePhase.playing && _config.timerEnabled) {
-      _roundTimer.start(
-        initialSeconds: _state.remainingTimeSeconds,
-        onTick: (remainingSeconds) {
-          _setState(_state.copyWith(remainingTimeSeconds: remainingSeconds));
-        },
-        onTimeout: handleTimeout,
-      );
-    }
+    resumeTimerIfNeeded();
   }
 
   RoundReward _calculateRoundReward({
@@ -1100,13 +1285,17 @@ class GameController extends ChangeNotifier {
   }
 
   GeneratedTarget _generateTargetForCurrentConfig({
-    List<String>? unlockedExtraOperators,
+    List<GameOperator>? unlockedExtraOperators,
+    List<GameOperator>? defaultOperators,
   }) {
+    final defaults = defaultOperators ?? _state.defaultOperators;
+    final unlockedExtras =
+        unlockedExtraOperators ?? _state.unlockedExtraOperators;
     return _targetGenerator.generate(
       availableNumbers: _config.availableNumbers,
       availableOperators: List.unmodifiable([
-        ..._config.defaultOperators,
-        ...(unlockedExtraOperators ?? _state.unlockedExtraOperators),
+        ...defaults.map((operator) => operator.symbol),
+        ...unlockedExtras.map((operator) => operator.symbol),
       ]),
       minTarget: _config.targetMin,
       maxTarget: _state.currentStage < 5
@@ -1139,10 +1328,100 @@ class GameController extends ChangeNotifier {
           (perk) => ShopItem(
             id: 'shop_${_state.currentStage}_${perk.id}',
             perk: perk,
-            purchased: purchasedPerkIds.contains(perk.id),
+            purchased:
+                purchasedPerkIds.contains(perk.id) ||
+                _state.ownedPerks.any((ownedPerk) => ownedPerk.id == perk.id),
           ),
         )
         .toList(growable: false);
+  }
+
+  GameState _applyPerkEffects(GameState state, Perk perk) {
+    switch (perk.type) {
+      case PerkType.theTwin:
+        return state.copyWith(
+          twoDigitUsesPerRound: state.twoDigitUsesPerRound + 1,
+          remainingTwoDigitUsesThisRound: state.remainingTwoDigitUsesThisRound,
+        );
+      case PerkType.healthyDiet:
+        return state.copyWith(
+          maxLives: state.maxLives + 1,
+          remainingLives: state.remainingLives + 1,
+        );
+      case PerkType.ruleBreaker:
+      case PerkType.greedyBilly:
+      case PerkType.doubleJeopardy:
+      case PerkType.healingHands:
+      case PerkType.enlightenedSight:
+      case PerkType.lifeInsurance:
+      case PerkType.injuryTime:
+      case PerkType.holyShield:
+      case PerkType.theManipulator:
+      case PerkType.reTarget:
+        return state;
+    }
+  }
+
+  GameState _removePerkEffects(GameState state, Perk perk) {
+    switch (perk.type) {
+      case PerkType.theTwin:
+        final nextUses = max(0, state.twoDigitUsesPerRound - 1);
+        return state.copyWith(
+          twoDigitUsesPerRound: nextUses,
+          remainingTwoDigitUsesThisRound: min(
+            state.remainingTwoDigitUsesThisRound,
+            nextUses,
+          ),
+        );
+      case PerkType.healthyDiet:
+        final nextMaxLives = max(0, state.maxLives - 1);
+        return state.copyWith(
+          maxLives: nextMaxLives,
+          remainingLives: min(state.remainingLives, nextMaxLives),
+        );
+      case PerkType.ruleBreaker:
+      case PerkType.greedyBilly:
+      case PerkType.doubleJeopardy:
+      case PerkType.healingHands:
+      case PerkType.enlightenedSight:
+      case PerkType.lifeInsurance:
+      case PerkType.injuryTime:
+      case PerkType.holyShield:
+      case PerkType.theManipulator:
+      case PerkType.reTarget:
+        return state;
+    }
+  }
+
+  List<String> _buildActivePerkNames(List<Perk> perks) {
+    return perks
+        .where((perk) => !perk.isConsumed)
+        .map((perk) => perk.name)
+        .toList(growable: false);
+  }
+
+  List<ShopItem> _syncShopInventoryPurchaseState(List<ShopItem> inventory) {
+    return _syncShopInventoryPurchaseStateForOwnedPerks(
+      inventory,
+      ownedPerks: _state.ownedPerks,
+    );
+  }
+
+  List<ShopItem> _syncShopInventoryPurchaseStateForOwnedPerks(
+    List<ShopItem> inventory, {
+    required List<Perk> ownedPerks,
+  }) {
+    final ownedPerkIds = ownedPerks.map((perk) => perk.id).toSet();
+    return inventory
+        .map(
+          (item) =>
+              item.copyWith(purchased: ownedPerkIds.contains(item.perk.id)),
+        )
+        .toList(growable: false);
+  }
+
+  int _sellRefundFor(Perk perk) {
+    return max(1, (perk.price * _shopSellRefundRate).round());
   }
 
   int _resolveTimeLimitSeconds() {

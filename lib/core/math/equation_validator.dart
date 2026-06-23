@@ -13,7 +13,7 @@ class EquationValidationResult {
 class EquationValidator {
   const EquationValidator();
 
-  static const Set<String> _supportedOperators = {'+', '-', '*', '/', '^'};
+  static const Set<String> _supportedOperators = {'+', '-', '*', '/', '^', '%'};
 
   EquationValidationResult validate(
     List<EquationToken> tokens, {
@@ -104,11 +104,13 @@ class EquationValidator {
         }
       }
 
-      if (current.value == '/' &&
+      if ((current.value == '/' || current.value == '%') &&
           next?.isNumber == true &&
           next?.value == '0') {
-        return const EquationValidationResult.invalid(
-          'Division by zero is not allowed.',
+        return EquationValidationResult.invalid(
+          current.value == '/'
+              ? 'Division by zero is not allowed.'
+              : 'Modulo by zero is not allowed.',
         );
       }
 

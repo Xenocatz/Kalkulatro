@@ -4,7 +4,7 @@ import '../core/game/calculator_profile.dart';
 
 enum MenuTab { newGame, savedGame }
 
-enum AppScreen { menu, game, shop }
+enum AppScreen { menu, game, bossReward, shop }
 
 enum CollectionTab { perks, calculators }
 

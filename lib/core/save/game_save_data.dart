@@ -127,8 +127,10 @@ class GameSaveData {
     required this.extraTimeLimitBonus,
     required this.twoDigitUsesPerRound,
     required this.remainingTwoDigitUsesThisRound,
-    required this.unlockedExtraOperators,
-  });
+    List<String> unlockedExtraOperatorIds = const [],
+    List<String>? unlockedExtraOperators,
+  }) : unlockedExtraOperatorIds =
+           unlockedExtraOperators ?? unlockedExtraOperatorIds;
 
   final String id;
   final DateTime savedAt;
@@ -156,7 +158,7 @@ class GameSaveData {
   final int extraTimeLimitBonus;
   final int twoDigitUsesPerRound;
   final int remainingTwoDigitUsesThisRound;
-  final List<String> unlockedExtraOperators;
+  final List<String> unlockedExtraOperatorIds;
 
   Map<String, dynamic> toJson() {
     return {
@@ -190,7 +192,7 @@ class GameSaveData {
       'extraTimeLimitBonus': extraTimeLimitBonus,
       'twoDigitUsesPerRound': twoDigitUsesPerRound,
       'remainingTwoDigitUsesThisRound': remainingTwoDigitUsesThisRound,
-      'unlockedExtraOperators': unlockedExtraOperators,
+      'unlockedExtraOperatorIds': unlockedExtraOperatorIds,
     };
   }
 
@@ -247,8 +249,10 @@ class GameSaveData {
       twoDigitUsesPerRound: json['twoDigitUsesPerRound'] as int? ?? 0,
       remainingTwoDigitUsesThisRound:
           json['remainingTwoDigitUsesThisRound'] as int? ?? 0,
-      unlockedExtraOperators:
-          (json['unlockedExtraOperators'] as List<dynamic>? ?? const [])
+      unlockedExtraOperatorIds:
+          (json['unlockedExtraOperatorIds'] as List<dynamic>? ??
+                  json['unlockedExtraOperators'] as List<dynamic>? ??
+                  const [])
               .map((item) => item as String)
               .toList(growable: false),
     );

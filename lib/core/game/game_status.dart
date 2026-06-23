@@ -9,4 +9,12 @@ enum GameStatus {
 
 enum SubmitResult { idle, success, failed, invalid }
 
-enum GamePhase { initial, playing, roundCompletion, shop, gameOver }
+enum GamePhase {
+  initial,
+  playing,
+  paused,
+  roundCompletion,
+  bossReward,
+  shop,
+  gameOver,
+}
