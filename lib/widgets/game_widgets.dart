@@ -63,6 +63,13 @@ class GameSidebar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final showsLives = difficulty.name != 'Pacifist';
+    final heartCount = maxLives < 1 ? 1 : maxLives;
+    final heartRowWidth = width * 0.94;
+    final maxFittedHeartSize = heartRowWidth / heartCount;
+    final activeHeartSize = math
+        .min(width * 0.13, maxFittedHeartSize * 0.8)
+        .clamp(width * 0.075, width * 0.13);
+    final inactiveHeartSize = activeHeartSize * 0.92;
 
     return Container(
       width: width,
@@ -107,21 +114,26 @@ class GameSidebar extends StatelessWidget {
           ),
           SizedBox(height: height * 0.03),
           if (showsLives) ...[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(maxLives, (index) {
-                final isActive = index < remainingLives;
-                return Padding(
-                  padding: EdgeInsets.symmetric(horizontal: width * 0.03),
-                  child: Icon(
-                    isActive ? Icons.favorite : Icons.heart_broken,
-                    color: isActive
-                        ? const Color(0xFFDD1E73)
-                        : const Color(0xFF452359),
-                    size: width * (isActive ? 0.13 : 0.12),
-                  ),
-                );
-              }),
+            SizedBox(
+              width: heartRowWidth,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: List.generate(maxLives, (index) {
+                  final isActive = index < remainingLives;
+                  return SizedBox(
+                    width: activeHeartSize,
+                    child: Center(
+                      child: Icon(
+                        isActive ? Icons.favorite : Icons.heart_broken,
+                        color: isActive
+                            ? const Color(0xFFDD1E73)
+                            : const Color(0xFF452359),
+                        size: isActive ? activeHeartSize : inactiveHeartSize,
+                      ),
+                    ),
+                  );
+                }),
+              ),
             ),
             SizedBox(height: height * 0.025),
           ],
@@ -496,22 +508,14 @@ class ObjectiveList extends StatelessWidget {
                       borderRadius: BorderRadius.circular(6),
                     ),
                     alignment: Alignment.center,
-                    child: Text(
-                      activeObjective == null
+                    child: _ObjectiveRewardText(
+                      value: activeObjective == null
                           ? ''
                           : (isBossStage
                                 ? '\$${activeObjective.rewardMoney}'
                                 : '+\$${activeObjective.rewardMoney}'),
-                      style: TextStyle(
-                        color: const Color(0xFFF7E95F),
-                        fontSize: height * 0.025,
-                        fontWeight: FontWeight.w900,
-                        decoration: isBossStage
-                            ? TextDecoration.lineThrough
-                            : TextDecoration.none,
-                        decorationColor: const Color(0xFFF7E95F),
-                        decorationThickness: 2,
-                      ),
+                      fontSize: height * 0.025,
+                      crossedOut: isBossStage,
                     ),
                   ),
                 ],
@@ -702,6 +706,7 @@ class GameplayCenterPanel extends StatelessWidget {
             SizedBox(
               height: keypadHeight,
               child: Container(
+                key: const Key('main_keypad_panel'),
                 padding: EdgeInsets.all(14 * scale),
                 decoration: BoxDecoration(
                   color: const Color(0xFF222228),
@@ -1508,7 +1513,7 @@ class PerkStatusOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const pointerSize = 12.0;
-    const gap = 10.0;
+    const gap = 4.0;
     return Positioned.fill(
       child: Stack(
         children: [
@@ -1549,6 +1554,7 @@ class PerkStatusOverlay extends StatelessWidget {
                         top: top,
                         child: _HintBubble(
                           width: bubbleWidth,
+                          minHeight: bubbleHeight,
                           title: data.title ?? 'PERK STATUS',
                           text: data.text,
                           alignment: CrossAxisAlignment.start,
@@ -1584,6 +1590,7 @@ class PerkStatusOverlay extends StatelessWidget {
                       top: top,
                       child: _HintBubble(
                         width: bubbleWidth,
+                        minHeight: bubbleHeight,
                         title: data.title ?? 'PERK STATUS',
                         text: data.text,
                         alignment: CrossAxisAlignment.center,
@@ -1611,12 +1618,14 @@ class PerkStatusOverlay extends StatelessWidget {
 class _HintBubble extends StatelessWidget {
   const _HintBubble({
     required this.width,
+    required this.minHeight,
     required this.title,
     required this.text,
     required this.alignment,
   });
 
   final double width;
+  final double minHeight;
   final String title;
   final String text;
   final CrossAxisAlignment alignment;
@@ -1625,6 +1634,7 @@ class _HintBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: width,
+      constraints: BoxConstraints(minHeight: minHeight),
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
       decoration: BoxDecoration(
         color: const Color(0xFFCECECE),
@@ -1822,6 +1832,8 @@ class PerksPanel extends StatelessWidget {
     required this.width,
     required this.height,
     this.tooltipHostKey,
+    this.desiredOperatorPanelHeight,
+    this.desiredOperatorTopOffset,
     required this.slotColor,
     required this.activePerks,
     required this.unlockedExtraOperators,
@@ -1832,6 +1844,8 @@ class PerksPanel extends StatelessWidget {
   final double width;
   final double height;
   final GlobalKey? tooltipHostKey;
+  final double? desiredOperatorPanelHeight;
+  final double? desiredOperatorTopOffset;
   final Color slotColor;
   final List<String> activePerks;
   final List<GameOperator> unlockedExtraOperators;
@@ -1857,14 +1871,40 @@ class PerksPanel extends StatelessWidget {
               ? 8.0
               : 10.0;
           final perkCardGap = activePerks.length >= 3 ? 4.0 : 6.0;
-          final perkSectionHeight = (constraints.maxHeight * 0.33).clamp(
-            118.0,
-            156.0,
-          );
+          final defaultOperatorPanelHeight = (constraints.maxHeight * 0.38)
+              .clamp(120.0, 168.0);
+          final minPerkSectionHeight = constraints.maxHeight < 330
+              ? 92.0
+              : 104.0;
+          final availableOperatorHeight =
+              constraints.maxHeight -
+              headerHeight -
+              perkSectionGap -
+              minPerkSectionHeight;
+          final operatorPanelHeight = math
+              .min(
+                desiredOperatorPanelHeight ?? defaultOperatorPanelHeight,
+                availableOperatorHeight,
+              )
+              .clamp(112.0, constraints.maxHeight);
+          final desiredPerkSectionHeight = desiredOperatorTopOffset == null
+              ? null
+              : (desiredOperatorTopOffset! - headerHeight - perkSectionGap);
+          final perkSectionHeight =
+              (desiredPerkSectionHeight ??
+                      (constraints.maxHeight -
+                          headerHeight -
+                          perkSectionGap -
+                          operatorPanelHeight))
+                  .clamp(
+                    minPerkSectionHeight,
+                    constraints.maxHeight -
+                        headerHeight -
+                        perkSectionGap -
+                        operatorPanelHeight,
+                  );
           final listHeight = perkSectionHeight - perkBodyVerticalPadding;
-          final visibleCardCount = activePerks.isEmpty
-              ? 1
-              : (activePerks.length < 3 ? activePerks.length : 3);
+          const visibleCardCount = 3;
           final perkCardHeight =
               ((listHeight - (perkCardGap * (visibleCardCount - 1))) /
                       visibleCardCount)
@@ -1949,12 +1989,13 @@ class PerksPanel extends StatelessWidget {
                 ),
               ),
               SizedBox(height: perkSectionGap),
-              Expanded(
+              SizedBox(
+                height: operatorPanelHeight,
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final slotGap = (constraints.maxHeight < 115 ? 8.0 : 10.0)
+                    final slotGap = (constraints.maxHeight < 140 ? 8.0 : 10.0)
                         .floorToDouble();
-                    final panelPadding = constraints.maxHeight < 115
+                    final panelPadding = constraints.maxHeight < 140
                         ? 12.0
                         : 11.0;
                     final slotSize =
@@ -1977,6 +2018,7 @@ class PerksPanel extends StatelessWidget {
                         1;
 
                     return Container(
+                      key: const Key('extra_operator_panel'),
                       padding: EdgeInsets.all(panelPadding),
                       decoration: BoxDecoration(
                         color: const Color(0xFF2F2F34),
@@ -2177,6 +2219,51 @@ class _EmptySectionCard extends StatelessWidget {
           height: 1.1,
         ),
       ),
+    );
+  }
+}
+
+class _ObjectiveRewardText extends StatelessWidget {
+  const _ObjectiveRewardText({
+    required this.value,
+    required this.fontSize,
+    required this.crossedOut,
+  });
+
+  final String value;
+  final double fontSize;
+  final bool crossedOut;
+
+  @override
+  Widget build(BuildContext context) {
+    const textColor = Color(0xFFF7E95F);
+    final text = Text(
+      value,
+      style: TextStyle(
+        color: textColor,
+        fontSize: fontSize,
+        fontWeight: FontWeight.w900,
+      ),
+    );
+    if (!crossedOut || value.isEmpty) {
+      return text;
+    }
+
+    return Stack(
+      alignment: Alignment.center,
+      children: [
+        text,
+        FractionallySizedBox(
+          widthFactor: 0.92,
+          child: Container(
+            height: 2.4,
+            decoration: BoxDecoration(
+              color: textColor,
+              borderRadius: BorderRadius.circular(999),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

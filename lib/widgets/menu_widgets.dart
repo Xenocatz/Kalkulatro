@@ -305,10 +305,7 @@ class _CollectionsPopupState extends State<CollectionsPopup> {
     setState(() {
       _tooltipData = _CollectionTooltipData(
         title: perk.name,
-        lines: [
-          'Status: ${widget.ownedPerkIds.contains(perk.id) ? 'Owned' : 'Shop item'}',
-          perk.description,
-        ],
+        lines: perk.description.split('\n'),
         anchorRect: anchorRect,
       );
     });
@@ -318,14 +315,7 @@ class _CollectionsPopupState extends State<CollectionsPopup> {
     setState(() {
       _tooltipData = _CollectionTooltipData(
         title: calculator.name.replaceAll(' Calc', ''),
-        lines: [
-          'Status: ${widget.savedCalculatorType == calculator.type
-              ? 'Saved run'
-              : widget.selectedCalculatorType == calculator.type
-              ? 'Selected now'
-              : 'Ready'}',
-          ...calculator.description.split('\n'),
-        ],
+        lines: calculator.description.split('\n'),
         anchorRect: anchorRect,
       );
     });

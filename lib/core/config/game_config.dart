@@ -32,6 +32,15 @@ class GameConfig {
           availableNumbers: [1, 2, 3, 4, 5, 6, 7, 8, 9, 0],
           defaultOperators: ['+', '-', '*', '/', '^'],
         );
+      case 'Pro':
+        return const GameConfig(
+          defaultTimeLimitSeconds: 45,
+          defaultMaxLives: 3,
+          targetMin: 101,
+          targetMax: 999,
+          availableNumbers: [1, 2, 3, 4, 5, 6, 7, 8, 9, 0],
+          defaultOperators: ['+', '-', '*', '/', '^'],
+        );
       case 'Expert':
         return const GameConfig(
           defaultTimeLimitSeconds: 45,

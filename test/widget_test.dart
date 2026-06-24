@@ -190,7 +190,7 @@ void main() {
     expect(find.text('Disable random boss Requirment'), findsNothing);
     await tester.tap(find.text('Rule Breaker'));
     await tester.pump();
-    expect(find.textContaining('Status:'), findsOneWidget);
+    expect(find.textContaining('Status:'), findsNothing);
     final popupTopLeft = tester.getTopLeft(find.byType(CollectionsPopup));
     await tester.tapAt(popupTopLeft + const Offset(24, 120));
     await tester.pump();
@@ -419,6 +419,93 @@ void main() {
     expect(find.byIcon(Icons.favorite), findsNWidgets(2));
     expect(find.byIcon(Icons.heart_broken), findsOneWidget);
   });
+
+  testWidgets('gameplay sidebar hearts shrink spacing to avoid overflow', (
+    WidgetTester tester,
+  ) async {
+    final playingState = GameState.initial().copyWith(
+      phase: GamePhase.playing,
+      gameStatus: GameStatus.playing,
+      isRoundActive: true,
+      remainingLives: 5,
+      maxLives: 7,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: GameScreen(
+          calculator: calculatorOptions.first,
+          difficulty: difficultyOptions[1],
+          gameState: playingState,
+          activePerkHint: null,
+          onReturnToMenu: () {},
+          onClearTap: () {},
+          onEraseTap: () {},
+          onSubmitTap: () {},
+          onRetryTap: () {},
+          onNextStageTap: () {},
+          onNumberTap: (_) {},
+          onOperatorTap: (_) {},
+          onPerkTap: (_, rect) {},
+          onDismissPerkOverlay: () {},
+        ),
+      ),
+    );
+
+    expect(find.byIcon(Icons.favorite), findsNWidgets(5));
+    expect(find.byIcon(Icons.heart_broken), findsNWidgets(2));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+    'extra operator panel matches main keypad size and top alignment',
+    (WidgetTester tester) async {
+      final playingState = GameState.initial().copyWith(
+        phase: GamePhase.playing,
+        gameStatus: GameStatus.playing,
+        isRoundActive: true,
+        unlockedExtraOperators: const ['+', '-', '*', '/', '^', '%'],
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: GameScreen(
+            calculator: calculatorOptions.first,
+            difficulty: difficultyOptions[1],
+            gameState: playingState,
+            activePerkHint: null,
+            onReturnToMenu: () {},
+            onClearTap: () {},
+            onEraseTap: () {},
+            onSubmitTap: () {},
+            onRetryTap: () {},
+            onNextStageTap: () {},
+            onNumberTap: (_) {},
+            onOperatorTap: (_) {},
+            onPerkTap: (_, rect) {},
+            onDismissPerkOverlay: () {},
+          ),
+        ),
+      );
+
+      final mainKeypadHeight = tester
+          .getSize(find.byKey(const Key('main_keypad_panel')))
+          .height;
+      final extraOperatorHeight = tester
+          .getSize(find.byKey(const Key('extra_operator_panel')))
+          .height;
+      final mainKeypadTop = tester
+          .getTopLeft(find.byKey(const Key('main_keypad_panel')))
+          .dy;
+      final extraOperatorTop = tester
+          .getTopLeft(find.byKey(const Key('extra_operator_panel')))
+          .dy;
+
+      expect(extraOperatorHeight, equals(mainKeypadHeight));
+      expect(extraOperatorTop, equals(mainKeypadTop));
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   testWidgets('round complete panel appears after correct answer', (
     WidgetTester tester,

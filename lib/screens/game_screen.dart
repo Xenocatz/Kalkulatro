@@ -50,6 +50,14 @@ class GameScreen extends StatelessWidget {
         final centerWidth = width * (266 / 756);
         final rightPanelWidth = width * (168 / 756);
         final panelGap = width * (32 / 756);
+        final centerScale = (centerWidth / 266).clamp(0.85, 1.6);
+        final operatorPanelHeight = 168 * centerScale;
+        final operatorPanelTopOffset =
+            (height * (31 / 360)) +
+            (70 * centerScale) +
+            (14 * centerScale) +
+            (36 * centerScale) +
+            (14 * centerScale);
 
         return Stack(
           key: _tooltipHostKey,
@@ -126,6 +134,8 @@ class GameScreen extends StatelessWidget {
                         width: rightPanelWidth,
                         height: height * (331 / 360),
                         tooltipHostKey: _tooltipHostKey,
+                        desiredOperatorPanelHeight: operatorPanelHeight,
+                        desiredOperatorTopOffset: operatorPanelTopOffset,
                         slotColor: calculator.slotKeyColor,
                         activePerks: gameState.activePerks,
                         unlockedExtraOperators:
